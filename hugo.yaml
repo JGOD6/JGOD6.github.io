@@ -1,9 +1,54 @@
-baseURL: https://JGOD6.github.io/
+baseURL: "https://JGOD6.github.io/"
 title: "湫境剑"
 theme: "PaperMod"
 locale: "zh-CN"
+
+menu:
+  main:
+    - identifier: home
+      name: 首页
+      url: /
+      weight: 10
+    - identifier: study
+      name: 学习
+      url: /学习/数学/
+      weight: 20
+    - identifier: tools
+      name: 工具
+      url: /工具/
+      weight: 30
+    - identifier: archives
+      name: 归档
+      url: /归档/
+      weight: 40
+    
+markup:
+  goldmark:
+    renderer:
+      unsafe: true          # 允许渲染器输出原始 HTML，MathJax 脚本需要
+    extensions:
+      passthrough:
+        enable: true
+        delimiters:
+          block:
+            - - '$$'
+              - '$$'
+            - - '\['
+              - '\]'
+          inline:
+            - - '$'
+              - '$'
+            - - '\('
+              - '\)'
+
 params:
+  math: true   # 全局启用数学公式渲染
+  mainSections:
+    - 学习
+    - 工具
+    - 归档
   ShowReadingTime: true
   ShowShareButtons: true
   ShowCodeCopyButtons: true
+  ShowBreadcrumbs: true
   defaultTheme: auto

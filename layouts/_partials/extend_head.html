@@ -1,0 +1,16 @@
+{{- /* Insert any custom code (web-analytics, resources, etc.); it will appear in the <head></head> section of every page. */ -}}
+{{- /* Can be overwritten by a partial with the same name in the global layouts. */ -}}
+
+{{- if site.Params.math }}
+  {{- partial "math.html" . }}
+{{- end }}
+
+{{ if .Params.mermaid }}
+<script defer src="https://unpkg.com/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    mermaid.initialize({ startOnLoad: false, theme: "default" });
+    mermaid.run({ querySelector: ".mermaid" });
+  });
+</script>
+{{ end }}
