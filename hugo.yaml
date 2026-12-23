@@ -1,0 +1,9 @@
+baseURL: https://JGOD6.github.io/
+title: "湫境剑"
+theme: "PaperMod"
+locale: "zh-CN"
+params:
+  ShowReadingTime: true
+  ShowShareButtons: true
+  ShowCodeCopyButtons: true
+  defaultTheme: auto
