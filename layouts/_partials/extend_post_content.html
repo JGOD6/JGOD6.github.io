@@ -1,0 +1,29 @@
+{{- /* 文章页底部的导出按钮：Markdown 下载 + 打印/另存为 PDF */ -}}
+{{- if not .Params.hideExport -}}
+<div class="export-actions">
+  <span class="export-actions-label">导出这篇文章：</span>
+  {{- with .OutputFormats.Get "markdown" }}
+  <a class="export-btn" href="{{ .RelPermalink }}"
+    {{- with $.File }} download="{{ $.File.ContentBaseName }}.md"{{ end }}
+     title="下载这篇的 Markdown 原文，可直接复制回 content 目录">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3v12"></path>
+      <path d="m7 10 5 5 5-5"></path>
+      <path d="M5 21h14"></path>
+    </svg>
+    Markdown
+  </a>
+  {{- end }}
+  <button type="button" class="export-btn" onclick="window.print()"
+    title="打开打印对话框，目标选择“另存为 PDF”即可保存为 PDF">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 9V2h12v7"></path>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+      <path d="M6 14h12v8H6z"></path>
+    </svg>
+    PDF
+  </button>
+</div>
+{{- end -}}

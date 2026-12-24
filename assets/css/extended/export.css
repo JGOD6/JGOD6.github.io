@@ -1,0 +1,113 @@
+/* ===== 文章导出按钮 ===== */
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
+}
+
+.export-actions-label {
+  font-size: 0.85rem;
+  color: var(--secondary);
+}
+
+.export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  line-height: 1.6;
+  color: var(--primary);
+  background: var(--entry);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.export-btn:hover {
+  background: var(--tertiary);
+}
+
+.export-btn svg {
+  flex-shrink: 0;
+}
+
+/* ===== 打印 / 另存为 PDF ===== */
+@media print {
+  /* 隐藏站点框架和文章附属信息，只留标题和正文 */
+  .header,
+  .footer,
+  .post-footer,
+  .post-meta,
+  .breadcrumbs,
+  .toc,
+  .post-nav,
+  .export-actions,
+  .entry-hint,
+  #top-link,
+  .top-link,
+  .cover,
+  .comments,
+  .search-header,
+  .paginav {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .main {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .post-single {
+    margin: 0;
+  }
+
+  .post-title {
+    font-size: 20pt;
+    line-height: 1.35;
+    margin-bottom: 0.75rem;
+  }
+
+  .post-content {
+    font-size: 11.5pt;
+    line-height: 1.75;
+  }
+
+  /* 代码块、表格、图片、公式尽量不被分页切开 */
+  pre,
+  table,
+  figure,
+  img,
+  blockquote,
+  mjx-container,
+  .mermaid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* 正文里的链接不显示下划线，保留黑色以省墨 */
+  .post-content a {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+}

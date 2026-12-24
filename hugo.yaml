@@ -41,6 +41,24 @@ markup:
             - - '\('
               - '\)'
 
+# 导出功能：每篇文章额外生成一份 index.md，供“导出 Markdown”下载
+mediaTypes:
+  text/markdown:
+    suffixes:
+      - md
+
+outputFormats:
+  markdown:
+    mediaType: text/markdown
+    isPlainText: true
+    baseName: index
+    rel: alternate
+
+outputs:
+  page:
+    - HTML
+    - markdown
+
 params:
   math: true   # 全局启用数学公式渲染
   mainSections:
