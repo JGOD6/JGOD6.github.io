@@ -55,3 +55,4 @@ baseURL: "https://JGOD6.github.io/"
 title: "湫境剑"
 theme: "PaperMod"
 locale: "zh-CN"
+```

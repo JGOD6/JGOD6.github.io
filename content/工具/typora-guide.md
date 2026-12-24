@@ -2,6 +2,7 @@
 title: "Typora：所见即所得的 Markdown 写作利器"
 date: 2026-12-23T18:00:00+08:00
 draft: false
+categories: ["工具"]
 summary: "Typora 是一款极简的 Markdown 编辑器，让你专注写作本身。本文介绍它的核心用处，以及在 Windows 下的下载、安装与基础配置步骤。"
 ---
 
