@@ -68,6 +68,7 @@ Sub RotateLog(path)
   On Error Resume Next
   If fso.FileExists(path) Then
     If fso.GetFile(path).Size > 1048576 Then
+      If fso.FileExists(path & ".1") Then fso.DeleteFile path & ".1", True
       fso.MoveFile path, path & ".1"
     End If
   End If

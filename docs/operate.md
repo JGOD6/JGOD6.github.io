@@ -98,6 +98,10 @@ params:
 
 都不写 cookie、不采集个人信息，脚本 3 KB 左右、`async`/`defer`。国内访问 `gc.zgo.at` 一般没问题，Cloudflare 的 `beacon.min.js` 偶尔慢，两个都填会同时跑两套。
 
+**本地预览不计数**：`analytics.html` 用 `hugo.IsServer` 判断，`hugo server`（含后台的 1414）不注入脚本，只有 `hugo --gc --minify` 和 CI 构建才输出。否则你本地改稿刷新几百次，面板里的数据就没法看了。
+
+另外装了 uBlock / AdGuard 的访客会被拦住，实际 PV 会比面板数字略高，这是所有前端统计的通病。
+
 ## 产物与仓库卫生
 
 - `public/`、`resources/`、`.hugo_build.lock`、`.trash/`、`admin/*.log` 都在 `.gitignore` 里，**不要手动提交**。

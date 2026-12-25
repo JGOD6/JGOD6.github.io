@@ -3,7 +3,11 @@
     params.analytics.goatcounter  →  https://<子域>.goatcounter.com/count
     params.analytics.cloudflare   →  Cloudflare Web Analytics 的 token
   两者都是免费、无 cookie、不采集个人信息，脚本都是几 KB 且 defer/async，不挡渲染。
+
+  hugo.IsServer 为真时不注入：本地 hugo server 预览（含后台的 1414）刷新多少次，
+  都不该计进真实流量。CI 与 hugo --gc --minify 构建时才输出。
 */ -}}
+{{- if not hugo.IsServer -}}
 {{- with site.Params.analytics -}}
   {{- with .goatcounter }}
 <script data-goatcounter="{{ . }}" async src="https://gc.zgo.at/count.js"></script>
@@ -11,4 +15,5 @@
   {{- with .cloudflare }}
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ . }}"}'></script>
   {{- end }}
+{{- end -}}
 {{- end -}}
