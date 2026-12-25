@@ -1,0 +1,21 @@
+# 本地 core.autocrlf=true（Windows 默认），靠这里把「不能做行尾转换」的文件钉死。
+# 只列必要项，避免全仓库 renormalize 产生一个看不出所以然的大 commit。
+
+# 第三方压缩脚本：单行大文件，任何行尾/编码改写都可能弄坏它
+static/vendor/** -text
+
+# 字体与图片按二进制处理，别让 git 当文本比对
+*.woff2 binary
+*.woff binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+
+# 批处理必须是 CRLF，脚本走 LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
