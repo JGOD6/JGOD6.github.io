@@ -38,7 +38,7 @@ git push
 | `params.label` | 导航栏文字与图标（`icon` 指向 `assets/`，构建时缩到 32px 高） |
 | `params.tagline` | 品牌副标「墨与剑的记事本」 |
 | `params.heroKicker` | 首页 hero 上方那行小字 |
-| `params.admin` | 顶栏「管理」入口：`enabled` 总开关、`local` 本地后台、`remote` Pages CMS、`note` 底注 |
+| `params.admin` | 顶栏「管理」入口：`enabled` 总开关、`local` 本地后台、`remote` Pages CMS（**3.x 的路由是 `/github/<owner>/<repo>/<branch>`，少写 `github/` 会 404**）、`note` 底注 |
 | `params.description` | 站点描述，用于 `<meta name="description">` 和分享卡片 |
 | `params.homeInfoParams` | 首页简介 |
 | `params.dateFormat` | `2006年1月2日`，统一列表和文章页日期 |
