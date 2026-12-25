@@ -64,6 +64,38 @@
         {{- end }}
       </footer>
 
+      {{- /* 接着读：自己算比 .Related 可靠。共享一个 tag 记 3 分，同分区记 1 分，
+             取分数最高的 3 篇；一篇都没沾上就整块不出现。 */ -}}
+      {{- $page := . }}
+      {{- $myTags := .Params.tags | default slice }}
+      {{- $myCats := .Params.categories | default slice }}
+      {{- $scored := slice }}
+      {{- range site.RegularPages }}
+        {{- if ne .RelPermalink $page.RelPermalink }}
+          {{- $score := 0 }}
+          {{- range .Params.tags }}{{ if in $myTags . }}{{ $score = add $score 3 }}{{ end }}{{ end }}
+          {{- range .Params.categories }}{{ if in $myCats . }}{{ $score = add $score 1 }}{{ end }}{{ end }}
+          {{- if gt $score 0 }}{{ $scored = $scored | append (dict "page" . "score" $score) }}{{ end }}
+        {{- end }}
+      {{- end }}
+      {{- $related := first 3 (sort $scored "score" "desc") }}
+      {{- with $related }}
+      <section class="related" aria-label="相关文章">
+        <p class="related-title">接着读</p>
+        <div class="related-list">
+          {{- range . }}
+          {{- with .page }}
+          <a class="related-item" href="{{ .RelPermalink }}">
+            <span class="related-name">{{ .Title }}</span>
+            {{- with .Summary }}<span class="related-desc">{{ . | plainify | htmlUnescape | truncate 70 }}</span>{{ end }}
+            <span class="related-meta">{{ .Date.Format (site.Params.dateFormat | default "2006年1月2日") }} · 约 {{ .ReadingTime }} 分钟</span>
+          </a>
+          {{- end }}
+          {{- end }}
+        </div>
+      </section>
+      {{- end }}
+
       {{- if (.Param "comments") }}{{ partial "comments.html" . }}{{ end }}
     </div>
 

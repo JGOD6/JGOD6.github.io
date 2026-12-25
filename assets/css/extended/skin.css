@@ -1316,6 +1316,62 @@ a {
   gap: 4px;
 }
 
+/* ---------- 接着读（相关文章） ---------- */
+
+.related {
+  margin: 4px 0 26px;
+}
+
+.related-title {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.related-list {
+  display: grid;
+  gap: 10px;
+}
+
+.related-item {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.related-item:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.related-name {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.related-desc {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.related-meta {
+  display: block;
+  margin-top: 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+}
+
 /* ---------- 评论区 ---------- */
 
 .comments-wrap {
