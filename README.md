@@ -13,7 +13,8 @@
 | MathJax 3 | 数学公式渲染 |
 | Mermaid 11 | 流程图 / 时序图 |
 | Fuse.js | 站内搜索（构建时导出 JSON 索引，浏览器里模糊匹配） |
-| GitHub Actions | 推送即自动构建部署 |
+| Node.js 18+ | 本地脚本：内容体检、新建文章（无第三方依赖） |
+| GitHub Actions | 推送即自动构建部署 + 每次推送跑内容体检 |
 | GitHub Pages | 静态托管 |
 
 ## 站内能力
@@ -32,9 +33,14 @@
 
 ```
 myblog/
-├── .github/workflows/deploy.yml      # 构建 + 部署工作流
+├── .github/workflows/
+│   ├── deploy.yml                    # 构建 + 部署工作流
+│   └── checks.yml                    # 内容体检（front matter / 图片 / 死链）
 ├── .vscode/tasks.json                # VS Code 任务：一键 hugo server
 ├── archetypes/default.md             # 新文章模板
+├── scripts/
+│   ├── check-content.mjs             # 内容体检脚本
+│   └── new-post.mjs                  # 新建文章脚本
 ├── assets/
 │   ├── css/extended/
 │   │   ├── export.css                # 导出按钮 + 打印排版
@@ -212,6 +218,59 @@ graph TD
 
 索引里带全文，站点文章多了以后 `index.json` 会变大（现在七篇文章不到 10 KB）。如果涨到几百 KB，可以在 `params.search.contentLength` 限制索引的正文长度。
 
+## 写作流水线
+
+从「想写」到「线上」的完整动作，已经尽量压到几条命令。
+
+### 1. 新建
+
+```powershell
+node scripts/new-post.mjs 学习/数学 "泰勒公式：常用展开与求极限的用法" --tags 数学二,极限
+```
+
+生成的文件已经带好 `title / date / draft: true / categories / tags / summary`，文件名由标题生成（空格转 `-`，全角标点自动去掉，避免 URL 变成一长串 `%E6%95%B0`）。可选参数：
+
+| 参数 | 作用 |
+| :--- | :--- |
+| `--tags a,b` | 标签 |
+| `--summary 文本` | 摘要 |
+| `--slug 名字` | 手动指定文件名 |
+| `--publish` | 直接 `draft: false`（默认草稿） |
+| `--out 目录` | 输出到别处，默认 `content` |
+
+脚本不会覆盖已存在的文件，分区名写错会直接报错并列出可用分区。
+
+### 2. 写、预览、体检
+
+```powershell
+hugo server -D                                   # 带草稿预览
+hugo --gc --minify                               # 生产构建
+node scripts/check-content.mjs --public public    # 内容体检
+```
+
+体检会查这些东西：
+
+| 检查项 | 级别 | 说明 |
+| :--- | :--- | :--- |
+| `title` 缺失 | 错误 | 分区页、功能页除外 |
+| `date` 缺失 / 无法解析 | 错误 | 要求 `2026-12-25T10:00:00+08:00` 这种可解析格式 |
+| `draft` 不是布尔 | 错误 | 写成 `"true"` 字符串会失败 |
+| 代码围栏未闭合 | 错误 | 会指出从第几行开始没关 |
+| 图片文件不存在 | 错误 | 按 `static/` 下的真实文件校验 |
+| 内部链接是死链 | 错误 | 加 `--public public` 时对构建产物校验 |
+| `categories` 不在分区里 | 警告 | 只提示，不阻塞 |
+| 正文出现 H1 | 警告 | 主题已渲染标题，正文从 `##` 开始 |
+| 图片/链接用相对路径 | 警告 | 建议改成 `/images/...` |
+| `summary` 过长 | 警告 | 超过 110 字列表页会截断 |
+
+不加 `--public` 时会跳过死链检查（因为要对着 `public/` 才有意义）。加 `--strict` 则警告也算失败，适合发版前跑一遍。
+
+### 3. 推送
+
+推送后两个工作流并行跑：`deploy.yml` 负责构建发布，`checks.yml` 跑同一套体检。**体检失败不会回滚已发布的站点**（两者是并行任务），它起到的是「下次改之前先知道哪坏了」的作用；如果你希望体检失败就拦住部署，把 `deploy.yml` 的 `build` 改成 `needs: check` 并在 `checks.yml` 里用 `workflow_call` 暴露成可复用工作流即可。
+
+> 想让写文章完全离开电脑（网页上写、提交）也能做：Pages CMS / Sveltia CMS 都是「读 GitHub 仓库 + 提交 commit」的模式，加一个 `.pages.yml` 配置 + 用 GitHub 账号授权即可，不需要服务器。这属于纯账号侧操作（要授权第三方 GitHub App），需要时再加，不装也不影响现有流程。
+
 ## 导出功能
 
 每篇文章底部有一行按钮：「导出这篇文章：Markdown / PDF」。
@@ -250,7 +309,9 @@ git push
 
 GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.173.0、执行 `hugo --gc --minify`，把 `public/` 发布到 Pages，约 1–2 分钟上线。也可以在仓库 **Actions** 页面手动触发（`workflow_dispatch`）。
 
-构建失败时点开对应运行记录看日志，本地先跑一遍 `hugo --gc --minify` 通常就能复现问题。
+同时 `.github/workflows/checks.yml` 会在每次推送和 PR 上跑一遍内容体检：先构建，再用 `node scripts/check-content.mjs --public public` 查 front matter、图片和死链。它和部署是并行任务，体检失败不会阻止发布，但能第一时间指出哪篇文件有问题。
+
+构建失败时点开对应运行记录看日志，本地先跑一遍 `hugo --gc --minify` 通常就能复现问题；内容问题则跑 `node scripts/check-content.mjs --public public`。
 
 ## 配置说明
 
