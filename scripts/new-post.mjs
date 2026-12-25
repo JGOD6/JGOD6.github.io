@@ -107,9 +107,32 @@ $$
 `;
 
 fs.mkdirSync(targetDir, { recursive: true });
+
+// 第一次往子目录里放文章时，顺手补一个 _index.md：
+// 没有它，Hugo 只能拿目录名当标题、也没有摘要，`/学习/` 页的子分区磁贴会是空的。
+const segs = dirArg.split(/[\\/]/).filter(Boolean);
+let madeIndex = false;
+if (segs.length > 1 && path.resolve(root) === path.resolve(CWD, "content")) {
+  const indexFile = path.join(targetDir, "_index.md");
+  if (!fs.existsSync(indexFile)) {
+    const leaf = segs[segs.length - 1];
+    fs.writeFileSync(
+      indexFile,
+      `---\ntitle: "${leaf}"\nsummary: "${leaf}学习笔记"\n---\n`,
+      "utf8"
+    );
+    madeIndex = true;
+  }
+}
+
 fs.writeFileSync(file, body, "utf8");
 
 const relPath = path.relative(CWD, file).replace(/\\/g, "/");
 console.log(`✓ 已创建 ${relPath}`);
+if (madeIndex) {
+  const indexRel = path.relative(CWD, path.join(targetDir, "_index.md")).replace(/\\/g, "/");
+  console.log(`✓ 顺手补了子分区页 ${indexRel}（标题/简介按目录名填的，可改）`);
+  console.log("  想让网页后台（Pages CMS）也能写这个子分区，记得在 .pages.yml 的 posts 里加一段同结构的 collection");
+}
 if (!opt.publish) console.log("  draft: true —— 预览用 hugo server -D，发布前改成 false");
 console.log(`\n下一步：\n  hugo server -D\n  node scripts/check-content.mjs --public public`);

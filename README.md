@@ -305,6 +305,15 @@ node scripts/new-post.mjs 学习/数学 "泰勒公式：常用展开与求极限
 
 脚本不会覆盖已存在的文件，分区名写错会直接报错并列出可用分区。
 
+**子分区怎么加**：第一个参数写成 `分区/子分区` 就行，`categories` 只自动写顶层（`["学习"]`），层级由目录表达：
+
+```powershell
+node scripts/new-post.mjs 学习/数学 "数学二 第三章 不定积分"      # 已有的子分区
+node scripts/new-post.mjs 学习/英语 "考研英语二 阅读长难句拆解"    # 新的子分区
+```
+
+目标子目录里还没有 `_index.md` 时，脚本会自动补一个（标题按目录名、简介先占位），否则 Hugo 只能用目录名当标题、`/学习/` 页的子分区磁贴也没有简介。补完记得回头看两处：`content/学习/英语/_index.md` 的 `summary` 是否合意；想让网页后台也能写它，得在 `.pages.yml` 里加一段 collection（见「在别的设备上写」）。
+
 ### 2. 写、预览、体检
 
 ```powershell
@@ -430,6 +439,66 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 - 不想用了：删掉 `.pages.yml`（再在 GitHub 的 Applications 里撤销它的授权），站点构建完全不受影响。
 
 分工建议：重活（写长文、调排版、看公式和图、构建体检）留在本地后台；轻活（改错字、补标签、发张图、把草稿转正）用 Pages CMS，在手机上就能干。
+
+### 加一个子分区（Pages CMS 侧要手动做的唯一一件事）
+
+`content/学习/数学/` 之所以能在网页后台出现，是因为 `.pages.yml` 里写死了它的路径。新加子分区时，除建目录和 `_index.md` 外，还得在 `.pages.yml` 的 `posts` 的 `items` 里加一段（复制 `math` 那段改三处：`name`、`label`、`path`，`categories` 的 `values` 仍写顶层分区）：
+
+```yaml
+      - name: english            # 唯一标识，别和别的 collection 重名
+        label: 学习 · 英语        # 后台里显示的名字
+        type: collection
+        path: content/学习/英语   # 必须和真实目录一致
+        exclude: [_index.md]
+        subfolders: false
+        create:
+          label: 新建英语笔记
+        filename:
+          template: "{primary}.md"
+          field: true
+        view:
+          fields: [title, date, draft]
+          primary: title
+          default: { sort: date, order: desc }
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - name: date
+            label: 发布时间
+            type: date
+            required: true
+            options: { time: false }
+          - { name: draft, label: 草稿（不进构建）, type: boolean, default: true }
+          - name: categories
+            label: 分区
+            type: select
+            required: true
+            options:
+              multiple: true
+              values: [学习]      # 只写顶层，子分区靠目录
+          - { name: tags, label: 标签, type: string, list: true }
+          - { name: summary, label: 摘要, type: text }
+          - { name: mermaid, label: 含 Mermaid 图, type: boolean }
+          - name: body
+            label: 正文
+            type: rich-text
+            options:
+              preserve: [hugo-shortcodes]
+```
+
+同时在 `sections` 组里加一行，让它能在网页后台改这个子分区页的标题/简介：
+
+```yaml
+      - name: section-yingyu
+        label: 学习 · 英语
+        type: file
+        path: content/学习/英语/_index.md
+        operations: false
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - { name: summary, label: 简介, type: text }
+```
+
+改完 `.pages.yml` 提交推送，刷新 Pages CMS 就能看到新分组。本地后台不用改任何配置——它每次直接扫 `content/` 目录，`_index.md` 一存在，新建下拉里就会出现 `　› 英语`。
 
 ## 导出功能
 
