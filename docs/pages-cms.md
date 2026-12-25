@@ -10,6 +10,16 @@
 2. 选仓库 `JGOD6/JGOD6.github.io`，首次会让你装它的 GitHub App（只授权这一个仓库就够）；
 3. 左侧出现「文章 / 分区页 / 功能页」三组，说明 `.pages.yml` 生效了。
 
+**记一个入口地址的坑**：Pages CMS 2026-12 升到 3.0（React 重写）后，路由改成了 `/github/<owner>/<repo>/<branch>`。旧教程里的 `app.pagescms.org/JGOD6/JGOD6.github.io/main` 会直接落进它自己的 404「找不到页面」。本站 `hugo.yaml` 里填的是新格式：
+
+```yaml
+params:
+  admin:
+    remote: "https://app.pagescms.org/github/JGOD6/JGOD6.github.io/main"
+```
+
+万一以后又改版、这个深链接再次 404，退回 <https://app.pagescms.org/> 首页登录，从「最近项目 / 搜索仓库」点进去也一样。`.pages.yml` 本身不用跟着改：3.0 明确兼容 2.x 的写法（`media` 仍是单对象 `input`/`output`，`type: group` 照旧）。
+
 | 它在做什么 | 落到仓库 |
 | :--- | :--- |
 | 每个分区一个 collection：学习 · 数学 / 工具 / 归档 | `content/<分区>/*.md`，`_index.md` 通过 `exclude` 排除 |

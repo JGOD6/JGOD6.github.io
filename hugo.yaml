@@ -138,8 +138,9 @@ params:
   admin:
     enabled: true
     local: "http://127.0.0.1:8787/"                                        # 本地后台；设了开机自启就是常驻的
-    remote: "https://app.pagescms.org/JGOD6/JGOD6.github.io/main"          # Pages CMS，任何设备都能写
-    note: "只在这台电脑上跑；设了开机自启就点开即用"
+    # Pages CMS 3.x 的路由是 /github/<owner>/<repo>/<branch>；2.x 那种 /<owner>/<repo>/<branch> 会 404
+    remote: "https://app.pagescms.org/github/JGOD6/JGOD6.github.io/main"
+    note: "本地后台只在这台电脑上跑；网页后台要先用 GitHub 登录，登录后从项目列表进"
   description: "湫境剑 · 一个不寄居在任何平台的自留地，记数学、记工具、记想法。"
   dateFormat: "2006年1月2日"
   homeInfoParams:
