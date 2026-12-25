@@ -41,6 +41,14 @@ const el = {
   newSection: $("newSection"),
   newTitle: $("newTitle"),
   btnCreate: $("btnCreate"),
+  btnNewSection: $("btnNewSection"),
+  btnGoNewSection: $("btnGoNewSection"),
+  sectionDialog: $("sectionDialog"),
+  secParent: $("secParent"),
+  secName: $("secName"),
+  secSummary: $("secSummary"),
+  secPages: $("secPages"),
+  btnCreateSection: $("btnCreateSection"),
 };
 
 const state = {
@@ -389,6 +397,51 @@ async function createPost() {
   }
 }
 
+/* ---------------- 新建分区 / 子分区 ---------------- */
+
+function openSectionDialog(presetParent = "") {
+  const options = [`<option value="">（顶层：新分区）</option>`].concat(
+    state.sections.map((s) => {
+      const indent = s.depth > 1 ? "　".repeat(s.depth - 1) + "› " : "";
+      return `<option value="${escapeHtml(s.path)}">${escapeHtml(indent + s.title)}</option>`;
+    })
+  );
+  el.secParent.innerHTML = options.join("");
+  const hit = state.sections.find((s) => s.path === presetParent);
+  el.secParent.value = hit ? presetParent : "";
+  el.secName.value = "";
+  el.secSummary.value = "";
+  el.secPages.checked = true;
+  el.sectionDialog.showModal();
+  el.secName.focus();
+}
+
+async function createSection() {
+  const name = el.secName.value.trim();
+  const parent = el.secParent.value;
+  if (!name) {
+    toast("分区名不能为空", "error");
+    return;
+  }
+  el.btnCreateSection.disabled = true;
+  try {
+    const data = await api("/api/section", {
+      method: "POST",
+      body: { parent, name, summary: el.secSummary.value.trim(), pages: el.secPages.checked },
+    });
+    await loadPosts();
+    let msg = `已新建分区 ${data.label}（${data.path}）`;
+    if (data.pages?.ok && !data.pages.skipped) msg += "，.pages.yml 已同步";
+    else if (data.pages?.ok && data.pages.skipped) msg += "，.pages.yml 里已存在";
+    else if (data.pages?.reason) msg += `；但 .pages.yml 没改：${data.pages.reason}`;
+    toast(msg);
+  } catch (e) {
+    toast(`创建失败：${e.message}`, "error");
+  } finally {
+    el.btnCreateSection.disabled = false;
+  }
+}
+
 async function trashCurrent() {
   if (!state.current) return;
   if (!confirm(`把「${state.current.path}」移入 .trash/ ？\n（不是删除，文件还在 .trash 里，可以手动捞回来）`)) return;
@@ -529,6 +582,17 @@ async function onPickImage(file) {
 
 el.search.addEventListener("input", renderList);
 el.btnNew.addEventListener("click", openNewDialog);
+el.btnNewSection.addEventListener("click", () => openSectionDialog());
+el.btnGoNewSection.addEventListener("click", () => {
+  const parent = el.newSection.value.includes("/") ? el.newSection.value.split("/")[0] : "";
+  el.newDialog.close("cancel");
+  openSectionDialog(parent);
+});
+el.btnCreateSection.addEventListener("click", (e) => {
+  e.preventDefault();
+  el.sectionDialog.close("ok");
+  createSection();
+});
 el.btnCreate.addEventListener("click", (e) => {
   e.preventDefault();
   el.newDialog.close("ok");

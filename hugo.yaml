@@ -21,7 +21,7 @@ menu:
       weight: 10
     - identifier: study
       name: 学习
-      url: /学习/数学/
+      url: /学习/
       weight: 20
     - identifier: tools
       name: 工具

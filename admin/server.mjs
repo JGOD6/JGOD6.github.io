@@ -249,6 +249,100 @@ function sectionDirByName(name) {
   return null;
 }
 
+/* ---------- 新建分区 / 子分区 ---------- */
+
+/** 生成不冲突的 .pages.yml collection id：sec-1、sec-2 … */
+function nextPagesId(text) {
+  let i = 1;
+  while (new RegExp(`name: sec-${i}(?!\\d)`).test(text)) i++;
+  return `sec-${i}`;
+}
+
+/** 在锚点前插入一段（锚点找不到就返回 null，交给调用方降级） */
+function insertBefore(text, anchor, block) {
+  const at = text.indexOf(anchor);
+  if (at < 0) return null;
+  return text.slice(0, at) + "\n" + block + "\n" + text.slice(at);
+}
+
+function pagesCollectionBlock({ id, label, dirRel, top, leaf }) {
+  const L = (s) => JSON.stringify(s);
+  return [
+    `      - name: ${id}`,
+    `        label: ${L(label)}`,
+    `        type: collection`,
+    `        path: content/${dirRel}`,
+    `        exclude: [_index.md]`,
+    `        subfolders: false`,
+    `        create:`,
+    `          label: ${L(`新建${leaf}笔记`)}`,
+    `        filename:`,
+    `          template: "{primary}.md"`,
+    `          field: true`,
+    `        view:`,
+    `          fields: [title, date, draft]`,
+    `          primary: title`,
+    `          default: { sort: date, order: desc }`,
+    `        fields:`,
+    `          - { name: title, label: 标题, type: string, required: true }`,
+    `          - name: date`,
+    `            label: 发布时间`,
+    `            type: date`,
+    `            required: true`,
+    `            options:`,
+    `              time: false`,
+    `          - { name: draft, label: 草稿（不进构建）, type: boolean, default: true }`,
+    `          - name: categories`,
+    `            label: 分区`,
+    `            type: select`,
+    `            required: true`,
+    `            options:`,
+    `              multiple: true`,
+    `              values: [${L(top)}]`,
+    `          - { name: tags, label: 标签, type: string, list: true }`,
+    `          - { name: summary, label: 摘要, type: text }`,
+    `          - { name: mermaid, label: 含 Mermaid 图, type: boolean }`,
+    `          - name: body`,
+    `            label: 正文`,
+    `            type: rich-text`,
+    `            options:`,
+    `              preserve: [hugo-shortcodes]`,
+  ].join("\n");
+}
+
+function pagesSectionFileBlock({ id, label, dirRel }) {
+  const L = (s) => JSON.stringify(s);
+  return [
+    `      - name: ${id}`,
+    `        label: ${L(label)}`,
+    `        type: file`,
+    `        path: content/${dirRel}/_index.md`,
+    `        operations: false`,
+    `        fields:`,
+    `          - { name: title, label: 标题, type: string, required: true }`,
+    `          - { name: summary, label: 简介, type: text }`,
+  ].join("\n");
+}
+
+/** 把新分区写进 .pages.yml，让网页后台（Pages CMS）也能直接写；结构对不上就只报告，不硬改 */
+function appendToPagesYml(dirRel, label) {
+  const file = path.join(ROOT, ".pages.yml");
+  if (!fs.existsSync(file)) return { ok: false, reason: "仓库里没有 .pages.yml" };
+  const text = fs.readFileSync(file, "utf8");
+  if (text.includes(`path: content/${dirRel}\n`)) return { ok: true, skipped: true };
+
+  const top = dirRel.split("/")[0];
+  const leaf = dirRel.split("/").pop();
+  const id = nextPagesId(text);
+  let out = insertBefore(text, "\n  - name: sections", pagesCollectionBlock({ id, label, dirRel, top, leaf }));
+  if (!out) return { ok: false, reason: ".pages.yml 结构变了（没找到 sections 组），没有改动" };
+  out = insertBefore(out, "\n  - name: utility", pagesSectionFileBlock({ id: `section-${id}`, label, dirRel }));
+  if (!out) return { ok: false, reason: ".pages.yml 结构变了（没找到 utility 组），没有改动" };
+
+  fs.writeFileSync(file, out, "utf8");
+  return { ok: true, id };
+}
+
 /* ---------- 工具 ---------- */
 
 function httpError(status, message) {
@@ -482,6 +576,67 @@ async function handleApi(req, res, url) {
       await fsp.writeFile(target, Buffer.from(m[2], "base64"));
       const urlPath = "/" + toPosix(path.relative(ASSET_DIR, target));
       return json(res, 200, { ok: true, url: urlPath, bytes: fs.statSync(target).size });
+    }
+
+    if (route === "/api/section") {
+      const name = String(body.name || "").trim();
+      const parent = String(body.parent || "").trim();
+      const title = String(body.title || "").trim() || name;
+      const summary = String(body.summary || "").trim();
+
+      if (!name) throw httpError(400, "分区名不能为空");
+      if (name.length > 40) throw httpError(400, "分区名太长（40 字以内）");
+      if (/[\\/:*?"<>|\r\n\t]/.test(name) || name.startsWith(".")) {
+        throw httpError(400, '分区名不能包含 \\ / : * ? " < > | 或以 . 开头');
+      }
+
+      const parentDir = parent ? sectionDirByName(parent) : CONTENT;
+      if (!parentDir) throw httpError(400, `上级分区不存在：${parent}`);
+      const dir = path.join(parentDir, name);
+      if (fs.existsSync(dir)) throw httpError(409, `已经存在同名目录：${relToRoot(dir)}`);
+
+      const isTop = parentDir === CONTENT;
+      let weight = 0;
+      if (isTop) {
+        for (const d of fs.readdirSync(CONTENT, { withFileTypes: true })) {
+          if (!d.isDirectory()) continue;
+          const idx = path.join(CONTENT, d.name, "_index.md");
+          if (!fs.existsSync(idx)) continue;
+          try {
+            weight = Math.max(weight, Number(readPage(idx).data.weight || 0));
+          } catch {}
+        }
+        weight += 10;
+      }
+
+      await fsp.mkdir(dir, { recursive: true });
+      const lines = [];
+      if (isTop) lines.push(`weight: ${weight}`);
+      lines.push(`title: ${JSON.stringify(title)}`);
+      if (summary) lines.push(`summary: ${JSON.stringify(summary)}`);
+      const indexFile = path.join(dir, "_index.md");
+      await fsp.writeFile(indexFile, `---\n${lines.join("\n")}\n---\n`, "utf8");
+
+      const dirRel = toPosix(path.relative(CONTENT, dir));
+      const label = dirRel.split("/").join(" · ");
+      let pages = { ok: false, reason: "没有更新 .pages.yml" };
+      if (body.pages !== false) {
+        try {
+          pages = appendToPagesYml(dirRel, label);
+        } catch (e) {
+          pages = { ok: false, reason: String(e.message || e) };
+        }
+      }
+
+      return json(res, 200, {
+        ok: true,
+        path: dirRel,
+        label,
+        weight: isTop ? weight : null,
+        indexPath: relToRoot(indexFile),
+        pages,
+        previewUrl: previewUrl(relToRoot(indexFile), { title }),
+      });
     }
 
     if (route === "/api/build") {

@@ -29,6 +29,7 @@
         <div class="pane-head">
           <input id="search" type="search" placeholder="搜索标题 / 标签" />
           <button id="btnNew" class="btn small">新建</button>
+          <button id="btnNewSection" class="btn small" title="新建分区或子分区">＋分区</button>
         </div>
         <div id="postList" class="post-list"></div>
       </aside>
@@ -143,8 +144,36 @@
           <input id="newTitle" type="text" placeholder="例如：数学二 第三章 不定积分" />
         </label>
         <div class="dialog-actions">
+          <button type="button" id="btnGoNewSection" class="btn tiny" style="margin-right:auto">没有合适的分区？新建一个</button>
           <button value="cancel" class="btn small">取消</button>
           <button value="ok" id="btnCreate" class="btn small primary">创建并编辑</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="sectionDialog">
+      <form method="dialog" class="dialog-form">
+        <h3>新建分区</h3>
+        <p class="hint" style="margin: -6px 0 12px">放在顶层就是新分区（会出现在顶栏菜单和首页磁贴），放在某个分区下就是它的子分区。</p>
+        <label class="field">
+          <span>上级</span>
+          <select id="secParent"></select>
+        </label>
+        <label class="field">
+          <span>名称</span>
+          <input id="secName" type="text" placeholder="例如：英语" />
+        </label>
+        <label class="field">
+          <span>简介（可选）</span>
+          <input id="secSummary" type="text" placeholder="例如：考研英语二笔记" />
+        </label>
+        <label class="field inline">
+          <input id="secPages" type="checkbox" checked />
+          <span>同时写进 .pages.yml（网页后台也能写）</span>
+        </label>
+        <div class="dialog-actions">
+          <button value="cancel" class="btn small">取消</button>
+          <button value="ok" id="btnCreateSection" class="btn small primary">创建分区</button>
         </div>
       </form>
     </dialog>

@@ -372,6 +372,7 @@ node scripts/check-content.mjs --public public    # 内容体检
 | 能做什么 | 怎么用 | 落到哪里 |
 | :--- | :--- | :--- |
 | 新建文章 | 「+ 新建」选分区填标题；下拉里子分区会缩进成 `　› 数学` | `content/<分区>/<标题>.md`（子分区即 `content/学习/数学/`），默认 `draft: true` |
+| 新建分区 / 子分区 | 搜索框右边「＋分区」：上级留空＝顶层新分区，选某个分区＝建它的子分区 | 建目录 + `_index.md`（顶层自动排到已有分区之后）；勾着「同时写进 .pages.yml」时顺手插一段 Pages CMS collection，网页后台立刻能写 |
 | 改 front matter | 表单里改标题/时间/分类/标签/摘要/草稿/Mermaid/隐藏导出 | 直接改写文件头部，未知字段原样保留 |
 | 写正文 | Markdown 工具栏插入标题、加粗、链接、图片、代码块、公式、表格 | 文件正文 |
 | 贴图 | 「图片」按钮选本地文件 | 存 `assets/images/uploads/YYYY-MM/`，正文插入 `![](/images/uploads/...)`，构建时自动转 WebP |
@@ -409,6 +410,7 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 | `/api/file/raw` | POST | 整篇源码保存（分区页 / 功能页用） |
 | `/api/upload` | POST | dataURL 图片落盘到 `assets/images/uploads/`（构建时转 WebP） |
 | `/api/trash` | POST | 移入 `.trash/` |
+| `/api/section` | POST | 新建分区 / 子分区：建目录、写 `_index.md`、按需追加 `.pages.yml` |
 | `/api/build` | POST | 构建 + 体检两步 |
 | `/api/publish` | POST | 提交并推送 |
 
@@ -440,9 +442,15 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 
 分工建议：重活（写长文、调排版、看公式和图、构建体检）留在本地后台；轻活（改错字、补标签、发张图、把草稿转正）用 Pages CMS，在手机上就能干。
 
-### 加一个子分区（Pages CMS 侧要手动做的唯一一件事）
+### 加一个子分区
 
-`content/学习/数学/` 之所以能在网页后台出现，是因为 `.pages.yml` 里写死了它的路径。新加子分区时，除建目录和 `_index.md` 外，还得在 `.pages.yml` 的 `posts` 的 `items` 里加一段（复制 `math` 那段改三处：`name`、`label`、`path`，`categories` 的 `values` 仍写顶层分区）：
+不用再开终端、不用手改 YAML：本地后台「＋分区」→ 上级选 `学习` → 填名字（比如 `英语`）→ 建。它会做三件事：
+
+1. 建 `content/学习/英语/` 和 `_index.md`（标题＝名字，简介＝你填的那行）；
+2. 立刻出现在「＋新建」的分区下拉里（缩进成 `　› 英语`）；
+3. 勾着「同时写进 .pages.yml」时，顺手在 `.pages.yml` 的 `posts` 里插一段 collection、在 `sections` 里插一段 `file`，网页后台刷新即可写这个子分区。
+
+第 3 步是纯文本插入，只在 `.pages.yml` 结构可识别时执行；结构对不上（比如你把 `sections` / `utility` 组改名了）它不硬改，只在提示里说明原因，这时照下面的模板手改：
 
 ```yaml
       - name: english            # 唯一标识，别和别的 collection 重名
@@ -485,7 +493,7 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
               preserve: [hugo-shortcodes]
 ```
 
-同时在 `sections` 组里加一行，让它能在网页后台改这个子分区页的标题/简介：
+同时在 `sections` 组里加一行（后台自动写时会一起加，`name` 用 `section-` 前缀 + 上面那个 id）：
 
 ```yaml
       - name: section-yingyu
@@ -498,7 +506,7 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
           - { name: summary, label: 简介, type: text }
 ```
 
-改完 `.pages.yml` 提交推送，刷新 Pages CMS 就能看到新分组。本地后台不用改任何配置——它每次直接扫 `content/` 目录，`_index.md` 一存在，新建下拉里就会出现 `　› 英语`。
+手改的话改完提交推送，刷新 Pages CMS 就能看到新分组。本地后台不用改任何配置——它每次直接扫 `content/` 目录，`_index.md` 一存在，新建下拉里就会出现 `　› 英语`。
 
 ## 导出功能
 

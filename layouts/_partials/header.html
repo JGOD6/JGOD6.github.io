@@ -19,6 +19,8 @@
 
     <ul id="menu" class="menu">
       {{- $here := .Permalink }}
+      {{- $menuHrefs := slice }}
+      {{- range site.Menus.main }}{{ $menuHrefs = $menuHrefs | append (.URL | absLangURL) }}{{ end }}
       {{- range site.Menus.main }}
       {{- $url := .URL | absLangURL }}
       {{- $active := or (eq $here $url) (and (ne .URL "/") (hasPrefix $here $url)) }}
@@ -27,6 +29,17 @@
           <span{{ if $active }} class="active"{{ end }}>{{ .Name }}</span>
         </a>
       </li>
+      {{- end }}
+      {{- /* 后台新建的顶层分区不用改 hugo.yaml：没进菜单的 here 自动补在末尾 */ -}}
+      {{- range site.Sections.ByWeight }}
+      {{- $href := .RelPermalink | absLangURL }}
+      {{- if not (in $menuHrefs $href) }}
+      <li>
+        <a href="{{ $href }}" title="{{ .Title }}">
+          <span{{ if hasPrefix $here $href }} class="active"{{ end }}>{{ .Title }}</span>
+        </a>
+      </li>
+      {{- end }}
       {{- end }}
     </ul>
 
