@@ -82,6 +82,8 @@ myblog/
 │   │   ├── render-codeblock-mermaid.html
 │   │   └── render-image.html         # 图片 → WebP + 响应式尺寸 + 宽高 + 懒加载
 │   └── _partials/
+│       ├── analytics.html            # 访问统计（GoatCounter / Cloudflare，留空则不注入）
+│       ├── comments.html             # Giscus 评论区（懒加载 + 跟随主题）
 │       ├── extend_head.html          # 按需注入 MathJax / Mermaid（有公式才加载）
 │       ├── extend_post_content.html  # 文章底部导出按钮
 │       └── math.html                 # MathJax 配置
@@ -372,7 +374,7 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 | :--- | :--- |
 | 每个分区一个 collection：学习 · 数学 / 工具 / 归档 | `content/<分区>/*.md`，`_index.md` 通过 `exclude` 排除 |
 | 新建文章 | 文件名 `{标题}.md`，文件名框可手动改（中文标题转出来的名字不满意就改） |
-| 图片上传 | 存 `static/images/`，正文写入 `/images/<文件名>` |
+| 图片上传 | 存 `assets/images/`（构建时转 WebP），正文写入 `/images/<文件名>` |
 | 草稿 | `draft: true`，不进构建 |
 | 保存 = 发布 | 每次保存是一次 commit，直接触发 Actions 部署 |
 
@@ -411,6 +413,43 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 hugo --gc --minify --cleanDestinationDir   # 构建时顺手删掉多余产物（推荐）
 # 或者双击外层目录的 myblog_cleanpublic.bat，删掉 public/ 后重建
 ```
+
+## 评论与统计
+
+两块都是「代码已就位、开关留空」，填一行配置就生效，不填就一个字节都不多下。
+
+### 评论：Giscus
+
+评论存在仓库的 GitHub Discussions 里，不用服务器、不用数据库、没有广告，访客用 GitHub 账号发言。实现在 `layouts/_partials/comments.html`：
+
+- **懒加载**：离视口 800px 才开始下载 `giscus.app/client.js`，没人评论的文章不多花一个请求；
+- **主题跟随**：PaperMod 切主题是改 `html[data-theme]`，这里用 `MutationObserver` 把新主题推给评论 iframe；
+- **全站默认开**，不想开的页面在 front matter 写 `comments: false`。
+
+开启需要三步（都在 GitHub 网页上点）：
+
+1. 仓库 **Settings → General → Features** 勾上 **Discussions**；
+2. 进 **Discussions 标签 → 分类旁的铅笔图标 → New category**，名字 `评论`、类型选 **Announcements**（只有维护者能发新贴，读者只能回复，正是评论该有的形态）；
+3. 打开 <https://giscus.app/zh-CN>，仓库填 `JGOD6/JGOD6.github.io`，分类选 `评论`，页面下方生成的 `data-category-id`（形如 `DIC_kwDOWeZt-84C...`）复制回来填到 `hugo.yaml`：
+
+```yaml
+params:
+  giscus:
+    categoryId: "DIC_kwDOWeZt-84C..."   # 填这一行就够了，其余已配好
+```
+
+`repoId` 已经填好（`R_kgDOWeZt-w`），`mapping: pathname` 表示「一个 URL 一个讨论帖」——文章改标题换 URL 的话旧评论不会跟过来，所以定稿后再开评论比较稳。
+
+### 统计：GoatCounter 或 Cloudflare
+
+`layouts/_partials/analytics.html` 认两个开关，二选一，两个都空就什么都不注入：
+
+| 方案 | 免费额度 | 能看到什么 | 要做什么 |
+| :--- | :--- | :--- | :--- |
+| **GoatCounter** | 个人非商业免费，无限站点 | 每篇文章浏览量、来源、国家、屏幕尺寸，有公开只读面板 | 注册拿 `https://<子域>.goatcounter.com`，填 `params.analytics.goatcounter: "https://<子域>.goatcounter.com/count"` |
+| **Cloudflare Web Analytics** | 免费 | PV/UV、来源、Core Web Vitals | Cloudflare 后台加站点（不用改 DNS），复制 token 填 `params.analytics.cloudflare` |
+
+两者都不写 cookie、不采集个人信息，脚本 3 KB 左右、`async`/`defer`，不挡渲染。国内访问 `gc.zgo.at` 一般没问题，Cloudflare 的 `beacon.min.js` 偶尔慢，哪个顺手用哪个。
 
 ## Logo 与图标
 
@@ -462,6 +501,9 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | `params.dateFormat` | `2006年1月2日`，统一列表和文章页的日期格式 |
 | `params.fuseOpts` | 搜索参数与索引字段 |
 | `params.math` | 全站强制注入 MathJax；默认 `false`，改成按页自动判断（正文有公式才加载） |
+| `params.comments` | 全站开评论区；单篇不想开就在 front matter 写 `comments: false` |
+| `params.giscus` | 评论区参数，`categoryId` 留空则整块不渲染 |
+| `params.analytics` | 访问统计，`goatcounter` / `cloudflare` 填一个，都空则不注入脚本 |
 | `markup.goldmark.renderer.unsafe` | 允许输出原始 HTML，MathJax 脚本需要 |
 | `markup.goldmark.extensions.passthrough` | 公式分隔符白名单，必须与 `math.html` 里的 MathJax 配置保持一致 |
 | `outputs.page` | `[HTML, markdown]`，导出功能依赖它 |

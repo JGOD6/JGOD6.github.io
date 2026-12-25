@@ -1,0 +1,80 @@
+{{- /*
+  评论区：Giscus（基于 GitHub Discussions，免费、无数据库、无广告）。
+  配置在 hugo.yaml 的 params.giscus，categoryId 填好才会出现评论区。
+  设计要点：
+    1. 懒加载——离视口 800px 才开始下载 client.js，首屏不为评论多花一个请求；
+    2. 主题跟随——PaperMod 切主题是改 html[data-theme]，这里用 MutationObserver 同步给 iframe。
+*/ -}}
+{{- $g := site.Params.giscus -}}
+{{- if and $g $g.repoId $g.categoryId -}}
+<div class="comments-wrap">
+  <h2 class="comments-title">{{ $g.title | default "评论" }}</h2>
+  <p class="comments-hint">
+    用 GitHub 账号发言，评论存在仓库的 Discussions 里，不走任何第三方数据库。想贴代码或图片，直接写 Markdown。
+  </p>
+  <div id="giscus-container" class="giscus-container"></div>
+  <noscript>评论区需要 JavaScript，浏览器禁用脚本时看不到。</noscript>
+</div>
+<script>
+  (function () {
+    var host = document.getElementById("giscus-container");
+    if (!host) return;
+
+    var themeNow = function () {
+      return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    };
+    var loaded = false;
+
+    function load() {
+      if (loaded) return;
+      loaded = true;
+      var s = document.createElement("script");
+      s.src = "https://giscus.app/client.js";
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.setAttribute("data-repo", {{ $g.repo }});
+      s.setAttribute("data-repo-id", {{ $g.repoId }});
+      s.setAttribute("data-category", {{ $g.category | default "评论" }});
+      s.setAttribute("data-category-id", {{ $g.categoryId }});
+      s.setAttribute("data-mapping", {{ $g.mapping | default "pathname" }});
+      s.setAttribute("data-strict", "0");
+      s.setAttribute("data-reactions-enabled", {{ $g.reactionsEnabled | default "1" }});
+      s.setAttribute("data-emit-metadata", "0");
+      s.setAttribute("data-input-position", {{ $g.inputPosition | default "top" }});
+      s.setAttribute("data-theme", themeNow());
+      s.setAttribute("data-lang", {{ $g.lang | default "zh-CN" }});
+      s.setAttribute("data-loading", "lazy");
+      host.appendChild(s);
+    }
+
+    // 懒加载：滚到附近再拉脚本，文章没人看评论就一个字节都不下
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              load();
+              io.disconnect();
+            }
+          });
+        },
+        { rootMargin: "800px 0px" }
+      );
+      io.observe(host);
+    } else {
+      load();
+    }
+
+    // 主题切换后把新主题推给 iframe
+    var last = themeNow();
+    new MutationObserver(function () {
+      var theme = themeNow();
+      if (theme === last) return;
+      last = theme;
+      var frame = document.querySelector("iframe.giscus-frame");
+      if (!frame || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ giscus: { setConfig: { theme: theme } } }, "https://giscus.app");
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  })();
+</script>
+{{- end -}}

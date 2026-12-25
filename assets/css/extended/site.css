@@ -17,3 +17,26 @@
     font-size: 0.7em;
     opacity: 0.55;
 }
+
+/* 评论区：和正文之间拉开距离，别贴着「上一篇/下一篇」 */
+.comments-wrap {
+    margin: calc(var(--gap) * 1.6) 0 var(--gap);
+    padding-top: var(--gap);
+    border-top: 1px solid var(--border);
+}
+
+.comments-title {
+    font-size: 1.25em;
+    margin: 0 0 4px;
+}
+
+.comments-hint {
+    font-size: 0.85em;
+    color: var(--secondary);
+    margin: 0 0 var(--gap);
+}
+
+/* 评论框还没加载出来时先占个高度，避免滚动位置跳动 */
+.giscus-container {
+    min-height: 180px;
+}

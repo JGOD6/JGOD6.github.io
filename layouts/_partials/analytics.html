@@ -1,0 +1,14 @@
+{{- /*
+  访问统计：只注入你填了的那一个，两个都空就什么都不输出（默认关闭）。
+    params.analytics.goatcounter  →  https://<子域>.goatcounter.com/count
+    params.analytics.cloudflare   →  Cloudflare Web Analytics 的 token
+  两者都是免费、无 cookie、不采集个人信息，脚本都是几 KB 且 defer/async，不挡渲染。
+*/ -}}
+{{- with site.Params.analytics -}}
+  {{- with .goatcounter }}
+<script data-goatcounter="{{ . }}" async src="https://gc.zgo.at/count.js"></script>
+  {{- end }}
+  {{- with .cloudflare }}
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ . }}"}'></script>
+  {{- end }}
+{{- end -}}

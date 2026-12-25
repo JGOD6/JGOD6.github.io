@@ -108,6 +108,26 @@ params:
   # 数学公式默认按页按需加载：正文里出现 $$ / \[ / \( 或 front matter 写 math: true 才注入 MathJax。
   # 想退回「全站无脑加载」把这里改成 true。
   math: false
+
+  # 评论：Giscus（GitHub Discussions）。开 Discussions、装 giscus App、建好分类之后，
+  # 把 giscus.app 页面上的 data-category-id 填到下面 categoryId，评论区才会出现。
+  # 全站默认开评论；不想开的页面在 front matter 写 comments: false。
+  comments: true
+  giscus:
+    repo: "JGOD6/JGOD6.github.io"
+    repoId: "R_kgDOWeZt-w"
+    category: "评论"
+    categoryId: ""          # ← 待填，形如 DIC_kwDOWeZt-84C...
+    mapping: "pathname"
+    reactionsEnabled: "1"
+    inputPosition: "top"
+    lang: "zh-CN"
+
+  # 访问统计：填一个即可，两个都空则完全不注入脚本。
+  analytics:
+    goatcounter: ""         # 例：https://qiujingjian.goatcounter.com/count
+    cloudflare: ""          # 或 Cloudflare Web Analytics 的 token（两者二选一）
+
   label:
     text: "湫境剑"
     icon: "images/brand/logo-512.png"   # 放在 assets/ 下，构建时会按高度缩放
