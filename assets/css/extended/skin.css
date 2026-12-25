@@ -305,6 +305,28 @@ a {
   background: var(--accent-wash);
 }
 
+/* 「管理」面板里本地后台的状态灯：灰＝未知/远端，绿＝运行中，红＝没跑 */
+.admin-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--line-strong) 25%, transparent);
+  vertical-align: 1px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-dot[data-state="on"] {
+  background: #3fa86a;
+  box-shadow: 0 0 0 3px rgba(63, 168, 106, 0.2);
+}
+
+.admin-dot[data-state="off"] {
+  background: #c2603f;
+  box-shadow: 0 0 0 3px rgba(194, 96, 63, 0.18);
+}
+
 .admin-btn::-webkit-details-marker {
   display: none;
 }

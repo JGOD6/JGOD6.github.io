@@ -424,6 +424,17 @@ const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
 
+  // 顶栏「管理」用它判断本地后台有没有在跑：无鉴权、无副作用，只回一个心跳
+  if (url.pathname === "/api/ping") {
+    return json(res, 200, {
+      ok: true,
+      service: "myblog-admin",
+      pid: process.pid,
+      uptime: Math.round(process.uptime()),
+      hugoPort: HUGO_PORT,
+    });
+  }
+
   try {
     if (url.pathname.startsWith("/api/")) {
       if (req.method !== "GET" && req.headers["x-admin-token"] !== TOKEN) {

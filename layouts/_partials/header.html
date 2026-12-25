@@ -47,8 +47,8 @@
           <div class="admin-panel">
             {{- with .local }}
             <a href="{{ . }}" target="_blank" rel="noopener">
-              <span class="admin-panel-title">本地后台 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg></span>
-              <small>127.0.0.1:8787 · 先双击 myblog_admin.bat</small>
+              <span class="admin-panel-title">本地后台 <span class="admin-dot" data-state="unknown" title="检测中"></span> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg></span>
+              <small>127.0.0.1:8787</small>
             </a>
             {{- end }}
             {{- with .remote }}
@@ -74,3 +74,34 @@
     </div>
   </nav>
 </header>
+
+{{- /* 本地预览时探测 127.0.0.1:8787 是否在跑，给「管理」面板点一颗状态灯。
+       线上是 https 页面，浏览器会拦掉对 http://127.0.0.1 的请求，所以只在本地 http 下探测。 */}}
+<script>
+  (function () {
+    var dot = document.querySelector(".admin-dot");
+    if (!dot) return;
+    var host = location.hostname;
+    var isLocal = location.protocol === "http:" && (host === "127.0.0.1" || host === "localhost");
+    if (!isLocal) {
+      dot.dataset.state = "far";
+      dot.title = "本地后台只在你自己的电脑上跑";
+      return;
+    }
+    function probe() {
+      fetch("http://127.0.0.1:8787/api/ping", { mode: "no-cors", cache: "no-store" })
+        .then(function () {
+          dot.dataset.state = "on";
+          dot.title = "本地后台运行中";
+        })
+        .catch(function () {
+          dot.dataset.state = "off";
+          dot.title = "本地后台没在跑：双击 myblog_admin_autostart.bat 的「立即启动」";
+        });
+    }
+    probe();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) probe();
+    });
+  })();
+</script>

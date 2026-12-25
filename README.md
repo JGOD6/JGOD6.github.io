@@ -61,7 +61,9 @@ myblog/
 ├── .vscode/tasks.json                # VS Code 任务：一键 hugo server
 ├── archetypes/default.md             # 新文章模板
 ├── admin/                            # 本地写作后台（零依赖 Node，只在本机跑）
-│   ├── server.mjs                    # HTTP 服务 + 接口 + 拉起 hugo server
+│   ├── server.mjs                    # HTTP 服务 + 接口 + 拉起 hugo server（含 /api/ping 心跳）
+│   ├── daemon.vbs                    # 隐藏窗口启动，写 admin/server.log（纯 ASCII，别加中文）
+│   ├── autostart.ps1                 # 开机自启 / 启停：status、enable、disable、start、stop、open
 │   ├── lib/frontmatter.mjs           # front matter 解析 / 回写
 │   └── public/                       # 后台界面：index.html / app.js / style.css
 ├── scripts/
@@ -334,7 +336,17 @@ node scripts/check-content.mjs --public public    # 内容体检
 
 ## 本地写作后台
 
-不想在编辑器里手敲 front matter、也不想每次手动跑三条命令的话，双击 `..\myblog_admin.bat`（在 `myblog` 的外层目录）就行：浏览器会打开 `http://127.0.0.1:8787/`，左边文章列表、中间表单 + Markdown 编辑、右边实时预览。
+不想在编辑器里手敲 front matter、也不想每次手动跑三条命令的话，有三个入口，效果一样：
+
+| 打开方式 | 说明 |
+| :--- | :--- |
+| 双击 `..\myblog_admin.bat` | 最省事：已在跑就直接开页面，没跑就静默起一个（不弹黑窗） |
+| 双击 `..\myblog_admin_autostart.bat` | 菜单式：开/关开机自启、立即启动、停止、打开页面 |
+| 博客顶栏「管理 → 本地后台」 | 面板里有一颗状态灯：绿＝在跑，红＝没跑；设了开机自启后，开机就常驻，点开即用 |
+
+推荐设一次开机自启（`myblog_admin_autostart.bat` 里选 1）：它会往当前用户的 `启动` 文件夹放一个指向 `admin/daemon.vbs` 的快捷方式，登录 Windows 后以隐藏窗口拉起 `node admin/server.mjs`，日志追加到 `admin/server.log`（已进 `.gitignore`）。之后写博客只要点顶栏那颗「管理」。
+
+页面结构：左边文章列表、中间表单 + Markdown 编辑、右边实时预览。
 
 ```
 ┌─────────────┬──────────────────────────┬────────────────────┐
@@ -359,8 +371,8 @@ node scripts/check-content.mjs --public public    # 内容体检
 几个刻意的取舍：
 
 - **零依赖**：只用 Node 内置模块（`node:http` / `node:fs`），不装 express、不装打包器，`node admin/server.mjs` 直接跑。
-- **只绑本机**：监听 `127.0.0.1`，并校验 `Host` 头，别的机器连不上；每次启动生成随机 token 注入页面，所有写操作都要带 `x-admin-token`，防止你本机别的网页顺手 POST 过来。
-- **不用 CMS**：没有第三方服务、没有 GitHub App 授权，仓库里不多一份 `.pages.yml`；发布走的是本机已配好的 git 凭据。
+- **只绑本机**：监听 `127.0.0.1`，并校验 `Host` 头，别的机器连不上；每次启动生成随机 token 注入页面，所有写操作都要带 `x-admin-token`，防止你本机别的网页顺手 POST 过来。常驻（开机自启）也守这两条，风险面只有「本机浏览器」，且跨源写请求会因缺 CORS 预检被挡。
+- **不依赖 CMS**：本地后台不读 `.pages.yml`、不走 GitHub App，发布用的是本机已配好的 git 凭据；Pages CMS 只是另一条并行入口（见下一节），删掉它本地后台照常工作。
 - **不是真删除**：误点最多是文件进了 `.trash/`（已加进 `.gitignore`），不会丢。
 - **预览带草稿**：后台拉起的 `hugo server` 带 `--buildDrafts --buildFuture`，草稿也能立刻看到；正式构建仍然排除草稿。
 
@@ -557,7 +569,7 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
   升级后记得回头看：`layouts/archives.html` 是抄主题模板改的，主题那边改了模板结构就得跟着同步。
 - 文章始终是 `content/` 下的纯 Markdown，不依赖任何第三方平台，可随时迁移。
 
-## 仓库外层的三个辅助脚本
+## 仓库外层的四个辅助脚本
 
 放在 `D:\Class\Blog\`（仓库外，不会提交）：
 
@@ -565,9 +577,21 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | :--- | :--- |
 | `myblog_update.bat` | `git add` → `commit`（可传提交信息）→ `push`，一条龙发布 |
 | `myblog_cleanpublic.bat` | 删掉 `public/` 后用当前内容重建，清掉旧结构残留；也接受路径参数，可把站点文件夹拖上去 |
-| `myblog_admin.bat` | 启动本地写作后台并自动打开浏览器（`node admin\server.mjs --open`），关窗口即停 |
+| `myblog_admin.bat` | 打开本地后台：已在跑就直接开页面，没跑就静默起一个 |
+| `myblog_admin_autostart.bat` | 本地后台的启停面板：开/关开机自启、立即启动、停止、打开页面 |
 
-`myblog_update.bat` 和 `myblog_admin.bat` 是 UTF-8 + `chcp 65001`，`myblog_cleanpublic.bat` 是 GBK + `chcp 936`（换成 UTF-8 保存后中文会乱码），改的时候别混。另外两点容易踩：文件必须是 **CRLF 换行**（LF 会让多行 `if (...)` 块解析错乱），`if (...)` 块里也不要写半角括号，会提前闭合代码块。
+`myblog_update.bat` 和这两个 admin 脚本是 UTF-8 + `chcp 65001`，`myblog_cleanpublic.bat` 是 GBK + `chcp 936`（换成 UTF-8 保存后中文会乱码），改的时候别混。另外两点容易踩：文件必须是 **CRLF 换行**（LF 会让多行 `if (...)` 块解析错乱），`if (...)` 块里也不要写半角括号，会提前闭合代码块。
+
+真正的启停逻辑在仓库里，bat 只是薄壳：
+
+| 文件 | 作用 |
+| :--- | :--- |
+| `admin/daemon.vbs` | 以隐藏窗口拉起 `node admin/server.mjs`，日志追加到 `admin/server.log`。**必须是纯 ASCII**：wscript 按系统 ANSI 读 .vbs，中文注释在 GBK 机器上会直接语法报错 |
+| `admin/autostart.ps1` | `-Action status/enable/disable/start/stop/open`，负责启动项快捷方式与进程启停 |
+
+开机自启落在一个快捷方式上：`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\myblog-admin.lnk` → `wscript.exe "…\admin\daemon.vbs"`（窗口样式 7 = 最小化隐藏）。不想要了就 `myblog_admin_autostart.bat` 选 2，或者直接删这个 lnk。
+
+排查顺序永远是：顶栏「管理」面板的状态灯 → `admin\server.log` 最后 20 行 → `myblog_admin_autostart.bat` 的状态区（会显示 pid 与端口占用）。
 
 ## 日期格式这个坑（Pages CMS 用户必看）
 
