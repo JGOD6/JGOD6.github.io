@@ -16,9 +16,20 @@ import path from "node:path";
 
 const CWD = process.cwd();
 
-// Hugo 能解析的 front matter 日期（与 hugo.yaml 的 frontmatter.date 白名单对齐）
+// Hugo 能解析的 front matter 日期格式（JS 的 Date 很宽容，连 2026/12/25 都认，Hugo 不认，所以单独校验）
 const HUGO_DATE =
   /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** 接近 Hugo 的 urlize：小写、空白转 -、丢掉标点、保留中日韩文字 */
+function urlize(s) {
+  return String(s)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]+/gu, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-|-$/g, "");
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -197,6 +208,11 @@ let linkChecked = 0;
 let linkSkipped = 0;
 let draftCount = 0;
 
+// 输出路径 → 源文件，用来抓「两个文件最终落在同一个 URL」这种静默覆盖
+const outputPaths = new Map();
+// 标签归一化后的写法，用来抓 "Hugo" / "hugo" 并存
+const tagSpellings = new Map();
+
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
   const { data, body } = parseFrontMatter(text);
@@ -215,8 +231,7 @@ for (const file of files) {
   if (!isSectionPage && !isUtilityPage) {
     if (!data.date) err(file, "缺 date");
     else if (!HUGO_DATE.test(String(data.date))) {
-      // 与 hugo.yaml 的 frontmatter.date 白名单保持一致：JS 的 Date 很宽容（连 2026/12/25 都认），
-      // Hugo 不认。这里必须按 Hugo 的格式校验，否则本地过得去、Actions 构建失败。
+      // 必须按 Hugo 的格式校验：JS 的 Date 很宽容，本地过得去、Actions 构建就可能失败。
       err(
         file,
         `date 格式 Hugo 不接受：${data.date}（写成 2026-12-25 或 2026-12-25T20:38:00+08:00）`,
@@ -244,11 +259,55 @@ for (const file of files) {
           warn(file, `categories 里的「${c}」不对应 content 下的任何分区（现有：${topDirs.join(" / ")}）`);
         }
       }
+      // 徽章和面包屑都按 categories 显示，它必须指向文章实际所在的顶层分区，
+      // 否则会出现「URL 在 /学习/数学/，卡片上却写着 工具」
+      const topDir = rel(file).split("/")[1];
+      if (data.categories.length === 1 && topDir && data.categories[0] !== topDir) {
+        warn(
+          file,
+          `categories 是「${data.categories[0]}」，但文件在 content/${topDir}/ 下，两者不一致（列表页徽章会和 URL 打架）`,
+        );
+      }
     }
+  } else if (!isSectionPage && !isUtilityPage) {
+    info(file, "没写 categories，列表页不会显示分区徽章");
   }
 
   if (data.tags !== undefined && !Array.isArray(data.tags)) {
     err(file, "tags 应写成数组，如 [\"Hugo\", \"建站\"]");
+  } else if (Array.isArray(data.tags)) {
+    const seen = new Set();
+    for (const t of data.tags) {
+      const key = urlize(t);
+      if (!key) {
+        warn(file, `tags 里的「${t}」归一化后是空的，生成不出标签页`);
+        continue;
+      }
+      if (seen.has(key)) warn(file, `tags 里「${t}」重复（归一化后都是 ${key}）`);
+      seen.add(key);
+      const prev = tagSpellings.get(key);
+      if (prev && prev !== t) {
+        warn(file, `标签「${t}」与其它文章的「${prev}」会合并成同一个标签页（大小写/空格不同）`);
+      } else if (!prev) {
+        tagSpellings.set(key, t);
+      }
+    }
+  }
+
+  // 输出路径冲突：同目录两个文件，slug 或文件名归一化后相同 → Hugo 用后构建的覆盖前一个
+  if (!isSectionPage && !isUtilityPage) {
+    const dir = path.posix.dirname(rel(file)); // content/学习/数学
+    const slug = typeof data.slug === "string" && data.slug.trim() ? data.slug : null;
+    const base = slug ? urlize(slug) : urlize(path.basename(file, ".md"));
+    const out = `${dir}/${base}`;
+    if (outputPaths.has(out)) {
+      err(file, `输出路径与 ${outputPaths.get(out)} 撞车（都指向 ${out}/），后构建的会覆盖它`);
+    } else {
+      outputPaths.set(out, rel(file));
+    }
+    if (slug && urlize(path.basename(file, ".md")) !== base) {
+      info(file, `用了 slug: ${slug}，线上地址是 …/${base}/（文件名不影响 URL）`);
+    }
   }
 
   if (data.summary !== undefined && String(data.summary).length > 110) {
@@ -266,8 +325,10 @@ for (const file of files) {
   const stripped = stripFences(body);
 
   // 图片
-  for (const m of stripped.matchAll(/!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-    const target = decodeTarget(m[1]);
+  for (const m of stripped.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    const alt = m[1].trim();
+    const target = decodeTarget(m[2]);
+    if (!alt) info(file, `图片缺 alt 文字：${m[2]}（读屏软件会念成「图片」）`);
     if (/^(https?:)?\/\//.test(target) || target.startsWith("data:")) continue;
     const clean = target.split("#")[0].split("?")[0];
     if (clean.startsWith("/")) {

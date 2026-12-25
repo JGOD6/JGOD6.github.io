@@ -6,5 +6,6 @@
 # 后台「移入回收站」的文件放这里，不进版本库
 /.trash/
 
-# 本地后台的运行日志（daemon.vbs 会写这里）
-/admin/server.log
+# 本地后台的运行日志（daemon.vbs 写 daemon.log，node 输出写 server.log，含轮转的 .1）
+/admin/*.log
+/admin/*.log.1
