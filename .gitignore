@@ -1,3 +1,6 @@
 public/
 resources/
 .hugo_build.lock
+
+# 后台「移入回收站」的文件放这里，不进版本库
+.trash/

@@ -38,6 +38,10 @@ myblog/
 │   └── checks.yml                    # 内容体检（front matter / 图片 / 死链）
 ├── .vscode/tasks.json                # VS Code 任务：一键 hugo server
 ├── archetypes/default.md             # 新文章模板
+├── admin/                            # 本地写作后台（零依赖 Node，只在本机跑）
+│   ├── server.mjs                    # HTTP 服务 + 接口 + 拉起 hugo server
+│   ├── lib/frontmatter.mjs           # front matter 解析 / 回写
+│   └── public/                       # 后台界面：index.html / app.js / style.css
 ├── scripts/
 │   ├── check-content.mjs             # 内容体检脚本
 │   └── new-post.mjs                  # 新建文章脚本
@@ -270,6 +274,63 @@ node scripts/check-content.mjs --public public    # 内容体检
 推送后两个工作流并行跑：`deploy.yml` 负责构建发布，`checks.yml` 跑同一套体检。**体检失败不会回滚已发布的站点**（两者是并行任务），它起到的是「下次改之前先知道哪坏了」的作用；如果你希望体检失败就拦住部署，把 `deploy.yml` 的 `build` 改成 `needs: check` 并在 `checks.yml` 里用 `workflow_call` 暴露成可复用工作流即可。
 
 > 想让写文章完全离开电脑（网页上写、提交）也能做：Pages CMS / Sveltia CMS 都是「读 GitHub 仓库 + 提交 commit」的模式，加一个 `.pages.yml` 配置 + 用 GitHub 账号授权即可，不需要服务器。这属于纯账号侧操作（要授权第三方 GitHub App），需要时再加，不装也不影响现有流程。
+>
+> 本机范围内的「网页里写文章」已经用下面的本地后台解决了，不需要第三方 CMS。
+
+## 本地写作后台
+
+不想在编辑器里手敲 front matter、也不想每次手动跑三条命令的话，双击 `..\myblog_admin.bat`（在 `myblog` 的外层目录）就行：浏览器会打开 `http://127.0.0.1:8787/`，左边文章列表、中间表单 + Markdown 编辑、右边实时预览。
+
+```
+┌─────────────┬──────────────────────────┬────────────────────┐
+│ 文章 / 分区页 │ 标题 时间 分类 标签 摘要   │  iframe 预览        │
+│ 功能页 分组   │ Markdown 工具栏 + 正文    │  hugo server :1414 │
+│ 搜索 / 新建   │ 构建+体检  保存  移入回收站 │  改完自动刷新        │
+└─────────────┴──────────────────────────┴────────────────────┘
+```
+
+| 能做什么 | 怎么用 | 落到哪里 |
+| :--- | :--- | :--- |
+| 新建文章 | 「+ 新建」选分区填标题 | `content/<分区>/<标题>.md`，默认 `draft: true` |
+| 改 front matter | 表单里改标题/时间/分类/标签/摘要/草稿/Mermaid/隐藏导出 | 直接改写文件头部，未知字段原样保留 |
+| 写正文 | Markdown 工具栏插入标题、加粗、链接、图片、代码块、公式、表格 | 文件正文 |
+| 贴图 | 「图片」按钮选本地文件 | 存 `static/images/uploads/YYYY-MM/`，正文插入 `![](/images/uploads/...)` |
+| 保存 | `Ctrl/Cmd + S` | 写盘；`hugo server` 立刻热更新预览 |
+| 构建 + 体检 | 顶栏「构建 + 体检」或 `Ctrl/Cmd + Enter` | 跑 `hugo --gc --minify` + `node scripts/check-content.mjs --public public`，两步结果打在下方控制台 |
+| 发布 | 顶栏「发布」 | `git add -A` → 提交（弹框填信息）→ `git push origin HEAD`，之后由 Actions 部署 |
+| 删除 | 「移入回收站」 | 移到 `.trash/<时间戳>/...`，不是真删，可以手动捞回来 |
+| 分区页 / 功能页 | 列表里它们单独分组 | 自动切到「整篇源码」模式，避免表单改坏 `layout` / `url` |
+
+几个刻意的取舍：
+
+- **零依赖**：只用 Node 内置模块（`node:http` / `node:fs`），不装 express、不装打包器，`node admin/server.mjs` 直接跑。
+- **只绑本机**：监听 `127.0.0.1`，并校验 `Host` 头，别的机器连不上；每次启动生成随机 token 注入页面，所有写操作都要带 `x-admin-token`，防止你本机别的网页顺手 POST 过来。
+- **不用 CMS**：没有第三方服务、没有 GitHub App 授权，仓库里不多一份 `.pages.yml`；发布走的是本机已配好的 git 凭据。
+- **不是真删除**：误点最多是文件进了 `.trash/`（已加进 `.gitignore`），不会丢。
+- **预览带草稿**：后台拉起的 `hugo server` 带 `--buildDrafts --buildFuture`，草稿也能立刻看到；正式构建仍然排除草稿。
+
+命令行等价物（不想开浏览器时）：
+
+```powershell
+node admin/server.mjs                 # 只启动，不自动开浏览器
+node admin/server.mjs --port 8788 --hugo-port 1415
+$env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路径
+```
+
+接口一览（都在 `/api/` 下，除 `GET` 外都要 token）：
+
+| 接口 | 方法 | 作用 |
+| :--- | :--- | :--- |
+| `/api/posts` | GET | 文章清单 + git 状态 + 预览端口 |
+| `/api/file?path=` | GET | 读单篇（front matter 条目 + 正文） |
+| `/api/file` | POST | 有 `path` 改写、无 `path` 新建 |
+| `/api/file/raw` | POST | 整篇源码保存（分区页 / 功能页用） |
+| `/api/upload` | POST | dataURL 图片落盘到 `static/images/uploads/` |
+| `/api/trash` | POST | 移入 `.trash/` |
+| `/api/build` | POST | 构建 + 体检两步 |
+| `/api/publish` | POST | 提交并推送 |
+
+> 「发布」会真的执行 `git push`，用的是本机 git 凭据；第一次点之前确认一下当前分支是 `main`。
 
 ## 导出功能
 
@@ -355,7 +416,7 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
   升级后记得回头看：`layouts/archives.html` 是抄主题模板改的，主题那边改了模板结构就得跟着同步。
 - 文章始终是 `content/` 下的纯 Markdown，不依赖任何第三方平台，可随时迁移。
 
-## 仓库外层的两个辅助脚本
+## 仓库外层的三个辅助脚本
 
 放在 `D:\Class\Blog\`（仓库外，不会提交）：
 
@@ -363,8 +424,9 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | :--- | :--- |
 | `myblog_update.bat` | `git add` → `commit`（可传提交信息）→ `push`，一条龙发布 |
 | `myblog_cleanpublic.bat` | 删掉 `public/` 后用当前内容重建，清掉旧结构残留；也接受路径参数，可把站点文件夹拖上去 |
+| `myblog_admin.bat` | 启动本地写作后台并自动打开浏览器（`node admin\server.mjs --open`），关窗口即停 |
 
-两个脚本的编码不一样，改的时候别混：`myblog_update.bat` 是 UTF-8 + `chcp 65001`，`myblog_cleanpublic.bat` 是 GBK + `chcp 936`（换成 UTF-8 保存后中文会乱码）。另外两点容易踩：文件必须是 **CRLF 换行**（LF 会让多行 `if (...)` 块解析错乱），`if (...)` 块里也不要写半角括号，会提前闭合代码块。
+`myblog_update.bat` 和 `myblog_admin.bat` 是 UTF-8 + `chcp 65001`，`myblog_cleanpublic.bat` 是 GBK + `chcp 936`（换成 UTF-8 保存后中文会乱码），改的时候别混。另外两点容易踩：文件必须是 **CRLF 换行**（LF 会让多行 `if (...)` 块解析错乱），`if (...)` 块里也不要写半角括号，会提前闭合代码块。
 
 ## License
 
