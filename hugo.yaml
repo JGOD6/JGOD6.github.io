@@ -117,7 +117,7 @@ params:
     repo: "JGOD6/JGOD6.github.io"
     repoId: "R_kgDOWeZt-w"
     category: "评论"
-    categoryId: ""          # ← 待填，形如 DIC_kwDOWeZt-84C...
+    categoryId: "DIC_kwDOWeZt-84DOV1_"
     mapping: "pathname"
     reactionsEnabled: "1"
     inputPosition: "top"
