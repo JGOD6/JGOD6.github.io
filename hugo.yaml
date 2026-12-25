@@ -84,6 +84,11 @@ outputs:
     - RSS
     - JSON          # 站内搜索的索引
 
+# 不生成 /page/1/ 这种分页别名页：它只是一张「标题是 URL、正文空白」的跳转卡片，
+# 全站 20 个，对读者没用，对搜索引擎也是薄页。真正的第一页就是列表本身（/学习/、/tags/git/）。
+pagination:
+  disableAliases: true
+
 params:
   # 作者署名：PaperMod 的 <meta name="author"> 和分享卡片都会读这里
   author: "湫境剑"

@@ -38,7 +38,9 @@
 {{- end }}
 
 {{ if .Params.mermaid }}
-<script defer src="https://unpkg.com/mermaid@11/dist/mermaid.min.js"></script>
+{{- /* Mermaid 走本地文件（static/vendor/mermaid/，3.4 MB）：原来挂 unpkg.com，
+       和 KaTeX 当年一样是境外 CDN，国内网络时快时慢，图就白屏。只在写了 mermaid: true 的页面加载。 */}}
+<script defer src="{{ "vendor/mermaid/mermaid.min.js" | relURL }}"></script>
 <script>
   (function () {
     function run() {

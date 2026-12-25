@@ -51,6 +51,7 @@ git push
 | `markup.goldmark.extensions.passthrough` | 公式分隔符白名单，必须与 `math.html` 一致 |
 | `outputs.page` | `[HTML, markdown]`，导出功能依赖它 |
 | `outputs.home` | `[HTML, RSS, JSON]`，站内搜索依赖 `JSON` |
+| `pagination.disableAliases` | `true`，不生成 `/page/1/` 这类空别名页（全站 20 个，只有一张跳转卡，没正文、没 h1） |
 
 ## 中文与本地化：两个坑
 

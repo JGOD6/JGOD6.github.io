@@ -58,6 +58,16 @@
 - **脚本要同步加载，渲染要等正文出现**。渲染不能用 `DOMContentLoaded`：本站 head 里有外部脚本可能长期挂住，DCL 迟迟不触发（实测本地预览 4 秒仍未触发），用事件会静默不渲染。现在改成轮询等 `.post-single`。
 - **渲染范围是 `.post-single` 而不是 `.md-content`**，这样目录里的标题公式（「展开 ($x\to0$)」）也会渲染。代价是目录窄，长公式会折行。
 
+## 图表：本地 Mermaid，也按页加载
+
+| 文件 | 大小 | 说明 |
+| :--- | ---: | :--- |
+| `static/vendor/mermaid/mermaid.min.js` | 3.4 MB（Pages 会 gzip，实际传输约 0.7–0.9 MB） | Mermaid 11.17.2 全量包 |
+
+同样只给需要的页面付账：front matter 写 `mermaid: true` 才注入，平时零请求。正文里写 ```` ```mermaid ```` 代码块，`layouts/_partials/extend_post_content.html` 把它转成 `<div class="mermaid">`，`extend_head.html` 里的内联脚本再 `mermaid.initialize({startOnLoad:false, theme: 跟随深浅色})` + `mermaid.run({querySelector:".mermaid"})`。
+
+这条 2026-12 刚从 `unpkg.com` 换下来：和 KaTeX 当年一样是境外 CDN，实测这次能打开纯属网络运气，国内访客随时可能白屏。代价是仓库多 3.4 MB；如果哪天嫌大，退路是改回 CDN、或把图改成表格 / 静态图片。全站目前只有 [`泰勒公式与常用展开`](../content/学习/数学/泰勒公式与常用展开.md) 一篇在用。
+
 ## 阅读体验：目录折叠、图片放大、深色图柔化
 
 三件都在 `layouts/single.html` 尾部和 `assets/css/extended/skin.css`：
