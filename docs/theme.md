@@ -62,7 +62,7 @@
 
 | 文件 | 大小 | 说明 |
 | :--- | ---: | :--- |
-| `static/vendor/mermaid/mermaid.min.js` | 3.4 MB（Pages 会 gzip，实际传输约 0.7–0.9 MB） | Mermaid 11.17.2 全量包 |
+| `static/vendor/mermaid/mermaid.min.js` | 3.4 MB（Pages 走 gzip，实测传输 989 KB） | Mermaid 11.17.2 全量包 |
 
 同样只给需要的页面付账：front matter 写 `mermaid: true` 才注入，平时零请求。正文里写 ```` ```mermaid ```` 代码块，`layouts/_partials/extend_post_content.html` 把它转成 `<div class="mermaid">`，`extend_head.html` 里的内联脚本再 `mermaid.initialize({startOnLoad:false, theme: 跟随深浅色})` + `mermaid.run({querySelector:".mermaid"})`。
 
