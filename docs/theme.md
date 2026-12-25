@@ -84,7 +84,7 @@
 
 **推特 / 社交平台一律走大图卡**：项目里覆盖了主题的 `layouts/_partials/templates/twitter_cards.html`，每页都输出 `twitter:card = summary_large_image`，再带 `twitter:image` / `twitter:image:alt` / `twitter:title` / `twitter:description` / `twitter:site`。主题原版只在页面有 `cover` 或 page bundle 图时才给大卡，本站图片都放 `assets/`、正文写 `/images/...`，所以原版会全部退成小卡。
 
-`extend_head.html` 只负责 `og:image` 系列（含 `og:image:alt`），不再输出 `twitter:image`，避免和上面的覆盖版重复。
+`extend_head.html` 只负责 `og:image` 系列，不再输出 `twitter:image`，避免和上面的覆盖版重复。`og:image:alt` / `twitter:image:alt` 取图片自己的描述（正文图的 `alt`、`cover.alt`），没有描述才退回「站点名 · 副标」。
 
 移动端地址栏配色分两套：浅色 `#f6f2ea`、深色 `#0a0b0e`（`hugo.yaml` 的 `params.assets.theme_color` + 模板里带 `media` 的那一条）。
 

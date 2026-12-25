@@ -1,24 +1,34 @@
 {{- /* 分享卡片图：cover > 正文第一张图 > 站点默认卡（1200×630）
        本站正文用的是 /images/... 绝对路径，主题自带的 get-page-images 只认 page bundle，
-       抓不到，所以这里从渲染后的正文里抠第一个 <img src>。
-       返回 dict：url 为绝对地址，fallback 表示用的是默认卡（决定要不要输出宽高）。 */ -}}
+       抓不到，所以这里从渲染后的正文里抠第一个 <img>。
+       返回 dict：url 为绝对地址，alt 为图片自身描述，fallback 表示用的是默认卡（决定要不要输出宽高）。 */ -}}
 {{- $img := "" -}}
+{{- $alt := "" -}}
 {{- $fallback := false -}}
 
 {{- with .Params.cover -}}
   {{- with .image -}}
     {{- $img = . | absURL -}}
   {{- end -}}
+  {{- with .alt -}}
+    {{- $alt = . }}
+  {{- end -}}
 {{- end -}}
 
 {{- if not $img -}}
   {{- $content := string .Content -}}
-  {{- with findRESubmatch `<img[^>]+src="([^"]+)"` $content 1 -}}
-    {{- $src := index . 0 1 -}}
-    {{- if hasPrefix $src "http" -}}
-      {{- $img = $src -}}
-    {{- else -}}
-      {{- $img = $src | absURL -}}
+  {{- with findRESubmatch `<img[^>]+>` $content 1 -}}
+    {{- $tag := index . 0 0 -}}
+    {{- with findRESubmatch `src="([^"]+)"` $tag 1 -}}
+      {{- $src := index . 0 1 -}}
+      {{- if hasPrefix $src "http" -}}
+        {{- $img = $src -}}
+      {{- else -}}
+        {{- $img = $src | absURL -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with findRESubmatch `alt="([^"]*)"` $tag 1 -}}
+      {{- $alt = index . 0 1 -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -28,4 +38,8 @@
   {{- $fallback = true -}}
 {{- end -}}
 
-{{- return (dict "url" $img "fallback" $fallback) -}}
+{{- if not $alt -}}
+  {{- $alt = printf "%s · %s" site.Title site.Params.tagline }}
+{{- end -}}
+
+{{- return (dict "url" $img "alt" $alt "fallback" $fallback) -}}
