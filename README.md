@@ -497,6 +497,22 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 
 `myblog_update.bat` 和 `myblog_admin.bat` 是 UTF-8 + `chcp 65001`，`myblog_cleanpublic.bat` 是 GBK + `chcp 936`（换成 UTF-8 保存后中文会乱码），改的时候别混。另外两点容易踩：文件必须是 **CRLF 换行**（LF 会让多行 `if (...)` 块解析错乱），`if (...)` 块里也不要写半角括号，会提前闭合代码块。
 
+## 日期格式这个坑（Pages CMS 用户必看）
+
+Pages CMS 保存的日期是 `2026-12-25T20:38+08:00`——带时区、**但没有秒**。Hugo 默认只认带秒的 RFC3339，遇到这种日期会直接报 `the "date" front matter field is not a parsable date` 并中止构建。所以 `hugo.yaml` 里加了 `frontmatter.date` 白名单，把无秒的写法也收进来：
+
+```yaml
+frontmatter:
+  date:
+    - "2006-01-02T15:04:05Z07:00"
+    - "2006-01-02T15:04Z07:00"      # Pages CMS 用的就是这个
+    - "2006-01-02T15:04:05"
+    - "2006-01-02T15:04"
+    - "2006-01-02"
+```
+
+`check-content.mjs` 现在也按同一套格式严格校验，`2026/12/25` 这种 JS 能认、Hugo 不认的写法会在本地就报错，不会等到 Actions 上才炸。
+
 ## License
 
 本仓库内容采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可协议。

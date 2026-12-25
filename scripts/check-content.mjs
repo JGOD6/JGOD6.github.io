@@ -16,6 +16,10 @@ import path from "node:path";
 
 const CWD = process.cwd();
 
+// Hugo 能解析的 front matter 日期（与 hugo.yaml 的 frontmatter.date 白名单对齐）
+const HUGO_DATE =
+  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
 function parseArgs(argv) {
   const opts = {
     content: "content",
@@ -210,7 +214,14 @@ for (const file of files) {
   if (!data.title || String(data.title).trim() === "") err(file, "缺 title");
   if (!isSectionPage && !isUtilityPage) {
     if (!data.date) err(file, "缺 date");
-    else if (Number.isNaN(new Date(data.date).getTime())) {
+    else if (!HUGO_DATE.test(String(data.date))) {
+      // 与 hugo.yaml 的 frontmatter.date 白名单保持一致：JS 的 Date 很宽容（连 2026/12/25 都认），
+      // Hugo 不认。这里必须按 Hugo 的格式校验，否则本地过得去、Actions 构建失败。
+      err(
+        file,
+        `date 格式 Hugo 不接受：${data.date}（写成 2026-12-25 或 2026-12-25T20:38:00+08:00）`,
+      );
+    } else if (Number.isNaN(new Date(data.date).getTime())) {
       err(file, `date 无法解析：${data.date}（建议 2026-12-25T10:00:00+08:00）`);
     } else if (data.draft !== true) {
       const diff = new Date(data.date).getTime() - Date.now();
