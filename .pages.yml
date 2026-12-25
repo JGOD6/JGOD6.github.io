@@ -1,0 +1,247 @@
+# Pages CMS 配置（https://pagescms.org）
+#
+# 这个文件只描述「仓库里已有的 Markdown 怎么编辑」，不参与 Hugo 构建，
+# 也不会改变文件存放结构。删掉它，站点构建和本地后台都不受影响。
+#
+# 三个分区各自是一个 collection，`_index.md` 用 exclude 排除，单独按 file 暴露，
+# 功能页（搜索 / 时间线）不给 fields，会以源码方式打开，避免误改 layout / url / outputs。
+
+media:
+  input: static/images # 上传图片存到这里
+  output: /images # 正文里写成的路径前缀
+
+settings:
+  content:
+    # 表单没描述的键（layout / url / outputs / placeholder ...）保存时原样保留，
+    # 不然一次保存就会把功能页的配置洗掉。
+    merge: true
+
+content:
+  - name: posts
+    label: 文章
+    type: group
+    items:
+      - name: math
+        label: 学习 · 数学
+        type: collection
+        path: content/学习/数学
+        exclude: [_index.md]
+        subfolders: false
+        create:
+          label: 新建数学笔记
+        filename:
+          template: "{primary}.md"
+          field: true # 文件名可改：中文标题自动转出来的名字不满意时手动调
+        view:
+          fields: [title, date, draft]
+          primary: title
+          default: { sort: date, order: desc }
+        fields:
+          - name: title
+            label: 标题
+            type: string
+            required: true
+          - name: date
+            label: 发布时间
+            type: date
+            required: true
+            options:
+              time: true
+              timezone: Asia/Shanghai # 存成 2026-12-25T20:30:00+08:00，和现有文章一致
+          - name: draft
+            label: 草稿（不进构建）
+            type: boolean
+            default: true
+          - name: categories
+            label: 分区
+            type: select
+            required: true
+            description: 一篇只归一个分区，改这里等于挪站内分类。
+            options:
+              multiple: true
+              values: [学习]
+          - name: tags
+            label: 标签
+            type: string
+            list: true
+            description: 一个标签一行，会生成 `/tags/<标签>/` 页面。
+          - name: summary
+            label: 摘要
+            type: text
+            description: 列表页显示的两行简介，控制在 110 字以内。
+          - name: mermaid
+            label: 含 Mermaid 图
+            type: boolean
+          - name: body
+            label: 正文
+            type: rich-text
+            options:
+              preserve: [hugo-shortcodes]
+
+      - name: tools
+        label: 工具
+        type: collection
+        path: content/工具
+        exclude: [_index.md]
+        subfolders: false
+        create:
+          label: 新建工具文章
+        filename:
+          template: "{primary}.md"
+          field: true
+        view:
+          fields: [title, date, draft]
+          primary: title
+          default: { sort: date, order: desc }
+        fields:
+          - name: title
+            label: 标题
+            type: string
+            required: true
+          - name: date
+            label: 发布时间
+            type: date
+            required: true
+            options:
+              time: true
+              timezone: Asia/Shanghai
+          - name: draft
+            label: 草稿（不进构建）
+            type: boolean
+            default: true
+          - name: categories
+            label: 分区
+            type: select
+            required: true
+            options:
+              multiple: true
+              values: [工具]
+          - name: tags
+            label: 标签
+            type: string
+            list: true
+          - name: summary
+            label: 摘要
+            type: text
+            description: 列表页显示的两行简介，控制在 110 字以内。
+          - name: mermaid
+            label: 含 Mermaid 图
+            type: boolean
+          - name: body
+            label: 正文
+            type: rich-text
+            options:
+              preserve: [hugo-shortcodes]
+
+      - name: archive
+        label: 归档
+        type: collection
+        path: content/归档
+        exclude: [_index.md]
+        subfolders: false
+        create:
+          label: 新建归档文章
+        filename:
+          template: "{primary}.md"
+          field: true
+        view:
+          fields: [title, date, draft]
+          primary: title
+          default: { sort: date, order: desc }
+        fields:
+          - name: title
+            label: 标题
+            type: string
+            required: true
+          - name: date
+            label: 发布时间
+            type: date
+            required: true
+            options:
+              time: true
+              timezone: Asia/Shanghai
+          - name: draft
+            label: 草稿（不进构建）
+            type: boolean
+            default: true
+          - name: categories
+            label: 分区
+            type: select
+            required: true
+            options:
+              multiple: true
+              values: [归档]
+          - name: tags
+            label: 标签
+            type: string
+            list: true
+          - name: summary
+            label: 摘要
+            type: text
+            description: 列表页显示的两行简介，控制在 110 字以内。
+          - name: mermaid
+            label: 含 Mermaid 图
+            type: boolean
+          - name: body
+            label: 正文
+            type: rich-text
+            options:
+              preserve: [hugo-shortcodes]
+
+  - name: sections
+    label: 分区页
+    type: group
+    items:
+      - name: section-xuexi
+        label: 学习
+        type: file
+        path: content/学习/_index.md
+        operations: false
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - { name: summary, label: 简介, type: text }
+
+      - name: section-shuxue
+        label: 学习 · 数学
+        type: file
+        path: content/学习/数学/_index.md
+        operations: false
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - { name: summary, label: 简介, type: text }
+
+      - name: section-gongju
+        label: 工具
+        type: file
+        path: content/工具/_index.md
+        operations: false
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - { name: summary, label: 简介, type: text }
+
+      - name: section-guidang
+        label: 归档
+        type: file
+        path: content/归档/_index.md
+        operations: false
+        fields:
+          - { name: title, label: 标题, type: string, required: true }
+          - { name: summary, label: 简介, type: text }
+
+  - name: utility
+    label: 功能页
+    type: group
+    items:
+      # 这两个页面带 layout / url / outputs，表单化容易被洗掉，所以不给 fields，
+      # Pages CMS 会以源码编辑器打开，只改你想改的那几行。
+      - name: page-search
+        label: 搜索页
+        type: file
+        path: content/search.md
+        operations: false
+
+      - name: page-timeline
+        label: 时间线页
+        type: file
+        path: content/时间线.md
+        operations: false

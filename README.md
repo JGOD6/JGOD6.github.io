@@ -332,6 +332,32 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 
 > 「发布」会真的执行 `git push`，用的是本机 git 凭据；第一次点之前确认一下当前分支是 `main`。
 
+## 在别的设备上写（Pages CMS）
+
+本地后台只能在这台电脑上跑。要在手机、平板或别的电脑上写，用 Pages CMS 的免费托管版——它不是另一套存储，只是「读仓库 + 提交 commit」的网页表单，配置就是仓库根目录的 `.pages.yml`。
+
+使用步骤：
+
+1. 打开 <https://app.pagescms.org/>，用 GitHub 登录；
+2. 选择仓库 `JGOD6/JGOD6.github.io`，首次会让你安装它的 GitHub App（只授权这一个仓库就够）；
+3. 左侧读到「文章 / 分区页 / 功能页」三组，说明 `.pages.yml` 生效了。
+
+| 它在做什么 | 落到仓库 |
+| :--- | :--- |
+| 每个分区一个 collection：学习 · 数学 / 工具 / 归档 | `content/<分区>/*.md`，`_index.md` 通过 `exclude` 排除 |
+| 新建文章 | 文件名 `{标题}.md`，文件名框可手动改（中文标题转出来的名字不满意就改） |
+| 图片上传 | 存 `static/images/`，正文写入 `/images/<文件名>` |
+| 草稿 | `draft: true`，不进构建 |
+| 保存 = 发布 | 每次保存是一次 commit，直接触发 Actions 部署 |
+
+三个必须知道的限制：
+
+- **没有渲染预览**（免费版就是没有）。要看完整体效果，还是回本地后台，或者等 Actions 跑完看线上；
+- 保存只重写表单里列出的键，`layout` / `url` / `outputs` / `placeholder` 这些靠 `settings.content.merge: true` 原样保留；搜索页和时间线页干脆不给 `fields`，以源码方式打开，想改就手改；
+- 不想用了：删掉 `.pages.yml`（再在 GitHub 的 Applications 里撤销它的授权），站点构建完全不受影响。
+
+分工建议：重活（写长文、调排版、看公式和图、构建体检）留在本地后台；轻活（改错字、补标签、发张图、把草稿转正）用 Pages CMS，在手机上就能干。
+
 ## 导出功能
 
 每篇文章底部有一行按钮：「导出这篇文章：Markdown / PDF」。

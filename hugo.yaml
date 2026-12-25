@@ -4,6 +4,8 @@ theme: "PaperMod"
 
 # 站点语言：key 必须全小写（写 zh-CN 会让 Hugo 直接报错退出）
 defaultContentLanguage: zh-cn
+# 时区：front matter 里没写偏移量时按这个时区解释（Pages CMS 保存的日期都带 +08:00，这里是兜底）
+timeZone: Asia/Shanghai
 languages:
   zh-cn:
     label: 中文
