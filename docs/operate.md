@@ -78,16 +78,25 @@ params:
 
 `repoId` 已配好（`R_kgDOWeZt-w`）。`mapping: pathname` 表示「一个 URL 一个讨论帖」，文章改标题换 URL 后旧评论不会跟过来，所以定稿后再开评论比较稳。
 
-## 统计：GoatCounter 或 Cloudflare
+## 统计：GoatCounter（已接入）
 
-`layouts/_partials/analytics.html` 认两个开关，二选一，都空就一个字节都不注入：
+`layouts/_partials/analytics.html` 认两个开关，填哪个注入哪个，都空就一个字节都不加。**当前用的是 GoatCounter**：
+
+```yaml
+params:
+  analytics:
+    goatcounter: "https://jgod6.goatcounter.com/count"
+    cloudflare: ""
+```
+
+看数据去 <https://jgod6.goatcounter.com/>（同一个 GitHub 账号登录）。每篇文章的路径就是它的页面标识，`/学习/数学/...` 这种中文路径在面板里会显示成解码后的样子。
 
 | 方案 | 免费额度 | 能看到什么 | 要做什么 |
 | :--- | :--- | :--- | :--- |
-| **GoatCounter** | 个人非商业免费，站点不限 | 每篇浏览量、来源、国家、屏幕尺寸，有公开只读面板 | 注册后填 `params.analytics.goatcounter: "https://<子域>.goatcounter.com/count"` |
-| **Cloudflare Web Analytics** | 免费 | PV/UV、来源、Core Web Vitals | Cloudflare 后台加站点（不用改 DNS），把 token 填 `params.analytics.cloudflare` |
+| **GoatCounter**（在用） | 个人非商业免费，站点不限 | 每篇浏览量、来源、国家、屏幕尺寸，有公开只读面板 | 已配好，换账号就改 `params.analytics.goatcounter` |
+| **Cloudflare Web Analytics** | 免费 | PV/UV、来源、Core Web Vitals | Cloudflare 后台加站点（不用改 DNS），token 填 `params.analytics.cloudflare` |
 
-都不写 cookie、不采集个人信息，脚本 3 KB 左右、`async`/`defer`。国内访问 `gc.zgo.at` 一般没问题，Cloudflare 的 `beacon.min.js` 偶尔慢。
+都不写 cookie、不采集个人信息，脚本 3 KB 左右、`async`/`defer`。国内访问 `gc.zgo.at` 一般没问题，Cloudflare 的 `beacon.min.js` 偶尔慢，两个都填会同时跑两套。
 
 ## 产物与仓库卫生
 

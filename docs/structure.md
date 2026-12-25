@@ -72,7 +72,9 @@ myblog/
 │   ├── favicon-16x16.png
 │   ├── favicon-32x32.png
 │   ├── apple-touch-icon.png
-│   └── images/brand/logo-512.png
+│   └── images/brand/
+│       ├── logo-512.png
+│       └── og-1200x630.jpg           # 分享卡片（微信 / 推特出大图用）
 ├── themes/PaperMod/                  # 主题（Git Submodule，不要手改）
 ├── .pages.yml                        # Pages CMS 的配置（网页后台读它）
 ├── hugo.yaml                         # 站点配置

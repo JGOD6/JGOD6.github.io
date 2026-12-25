@@ -49,7 +49,17 @@
 
 ## 分享卡片
 
-`extend_head.html` 还给首页、分区页、标签页补了一张兜底 `og:image`（用 `params.label.icon` 那个 Logo），文章页则交给 PaperMod 从正文首图或 `cover.image` 取。移动端地址栏配色分两套：浅色 `#f6f2ea`、深色 `#0a0b0e`（`hugo.yaml` 的 `params.assets.theme_color` + 模板里带 `media` 的那一条）。
+默认图是 `static/images/brand/og-1200x630.jpg`：墨底 + 金色渐变站名 + 一道斜向剑光，1200×630，微信 / QQ / Telegram / 推特都能正常出大图。它由一份 HTML + 无头 Chrome 截图生成（改了设计就同样方式重出一张，别用图片编辑器硬改，字会糊）。
+
+`layouts/_partials/extend_head.html` 决定每页用哪张：
+
+| 页面 | og:image |
+| :--- | :--- |
+| 文章有 `cover` | 交给 PaperMod 输出 `cover.image` |
+| 文章正文有图 | 取正文第一个 `<img src>`（会跟着变成 WebP 后的地址） |
+| 其余（首页 / 分区 / 标签 / 纯文字文章） | 上面那张默认卡，同时输出 `og:image:width/height` 和 `twitter:image` |
+
+移动端地址栏配色分两套：浅色 `#f6f2ea`、深色 `#0a0b0e`（`hugo.yaml` 的 `params.assets.theme_color` + 模板里带 `media` 的那一条）。
 
 ## Logo 与图标
 

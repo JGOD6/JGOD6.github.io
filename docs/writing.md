@@ -131,14 +131,18 @@ graph TD
 
 ## 导出
 
-每篇文章底部有「导出这篇文章：Markdown / PDF」。
-
-- **Markdown**：构建时每篇额外生成 `index.md`（带完整 front matter），点了直接下载，文件名是文章标题；导出的文件可以原样丢回 `content/` 当源文件。
+每篇文章底部有「导出这篇文章：Markdown / PDF」。- **Markdown**：构建时每篇额外生成 `index.md`（带完整 front matter），点了直接下载，文件名是文章标题；导出的文件可以原样丢回 `content/` 当源文件。
 - **PDF**：走浏览器打印（`window.print()`），`export.css` 的 `@media print` 会隐藏导航、页脚、目录和按钮本身，并把代码块、表格、图片、公式设为不跨页截断；输出矢量文字，清晰可搜索。
 
 为什么不做「一键下载 PDF」：静态站没有后端，要同时保住公式和中文清晰度，最稳的是打印；截图方案会把公式糊成位图，预生成 PDF 则要在 CI 里装无头 Chrome 和中文字体。
 
 实现位置：`layouts/_partials/extend_post_content.html`、`hugo.yaml` 的 `mediaTypes`/`outputFormats`/`outputs`、`layouts/_default/single.md`、`assets/css/extended/export.css`。
+
+## 接着读（相关文章）
+
+文章底部会自动列出 3 篇相关文章，规则写在 `layouts/single.html` 里，不用你手工维护：共享一个 `tags` 记 3 分，同 `categories` 记 1 分，按分数取前三；一篇都沾不上就整块不出现。
+
+所以**想让文章被互相推荐，就把 tags 写准**：同一条备考线用同样的标签（`数学二`、`极限`），比什么标签都不写效果好得多。没有 tags 的文章只能靠同分区凑，选择会很少。
 
 ## 预览与体检
 
