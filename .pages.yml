@@ -46,8 +46,7 @@ content:
             type: date
             required: true
             options:
-              time: true
-              timezone: Asia/Shanghai # 存成 2026-12-25T20:30:00+08:00，和现有文章一致
+              time: false            # 只存到「天」：带时间会写成 2026-12-25T20:38+08:00（没有秒），Hugo 解析不了
           - name: draft
             label: 草稿（不进构建）
             type: boolean
@@ -103,8 +102,7 @@ content:
             type: date
             required: true
             options:
-              time: true
-              timezone: Asia/Shanghai
+              time: false            # 只存到「天」：带时间会写成 2026-12-25T20:38+08:00（没有秒），Hugo 解析不了
           - name: draft
             label: 草稿（不进构建）
             type: boolean
@@ -158,8 +156,7 @@ content:
             type: date
             required: true
             options:
-              time: true
-              timezone: Asia/Shanghai
+              time: false            # 只存到「天」：带时间会写成 2026-12-25T20:38+08:00（没有秒），Hugo 解析不了
           - name: draft
             label: 草稿（不进构建）
             type: boolean

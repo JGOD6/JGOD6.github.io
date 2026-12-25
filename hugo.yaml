@@ -40,29 +40,6 @@ menu:
       url: /搜索/
       weight: 60
     
-# front matter 日期格式白名单。
-# Pages CMS（网页端）保存的是 2026-12-25T20:38+08:00（带时区但没有秒），Hugo 默认只认
-# 带秒的 RFC3339，不补这一行整站会构建失败（"date field is not a parsable date"）。
-frontmatter:
-  date:
-    - "2006-01-02T15:04:05Z07:00"
-    - "2006-01-02T15:04Z07:00"
-    - "2006-01-02T15:04:05"
-    - "2006-01-02T15:04"
-    - "2006-01-02"
-  lastmod:
-    - "2006-01-02T15:04:05Z07:00"
-    - "2006-01-02T15:04Z07:00"
-    - "2006-01-02"
-  publishDate:
-    - "2006-01-02T15:04:05Z07:00"
-    - "2006-01-02T15:04Z07:00"
-    - "2006-01-02"
-  expiryDate:
-    - "2006-01-02T15:04:05Z07:00"
-    - "2006-01-02T15:04Z07:00"
-    - "2006-01-02"
-
 markup:
   goldmark:
     renderer:
@@ -132,6 +109,15 @@ params:
     text: "湫境剑"
     icon: "images/brand/logo-512.png"   # 放在 assets/ 下，构建时会按高度缩放
     iconHeight: 26
+  tagline: "墨与剑的记事本"
+  heroKicker: "一个不寄居在任何平台的自留地"
+
+  # 写作后台入口：顶栏右上角「管理」按钮里的两个链接
+  admin:
+    enabled: true
+    local: "http://127.0.0.1:8787/"                                        # 本地后台，要先双击 myblog_admin.bat
+    remote: "https://app.pagescms.org/JGOD6/JGOD6.github.io/main"          # Pages CMS，任何设备都能写
+    note: "本地后台只在开着 myblog_admin.bat 的这台电脑上可用"
   description: "湫境剑 · 一个不寄居在任何平台的自留地，记数学、记工具、记想法。"
   dateFormat: "2006年1月2日"
   homeInfoParams:

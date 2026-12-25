@@ -1,0 +1,76 @@
+<header class="header">
+  <nav class="header-nav">
+    {{- $label := (site.Params.label.text | default site.Title) }}
+    <a class="brand" href="{{ "" | absLangURL }}" title="{{ $label }} (Alt + H)" accesskey="h">
+      {{- with resources.Get site.Params.label.icon }}
+        {{- $icon := . }}
+        {{- if in (slice "jpg" "jpeg" "png" "webp" "gif") $icon.MediaType.SubType }}
+          {{- $icon = $icon.Resize "x32" }}
+        {{- end }}
+        <img src="{{ $icon.RelPermalink }}" alt="" height="32" width="32">
+      {{- else }}
+        <img src="{{ site.Params.label.icon | absURL }}" alt="" height="32" width="32">
+      {{- end }}
+      <span class="brand-text">
+        <span class="brand-name">{{ $label }}</span>
+        <span class="brand-sub">{{ site.Params.tagline | default "墨与剑的记事本" }}</span>
+      </span>
+    </a>
+
+    <ul id="menu" class="menu">
+      {{- $here := .Permalink }}
+      {{- range site.Menus.main }}
+      {{- $url := .URL | absLangURL }}
+      {{- $active := or (eq $here $url) (and (ne .URL "/") (hasPrefix $here $url)) }}
+      <li>
+        <a href="{{ $url }}" title="{{ .Title | default .Name }}">
+          <span{{ if $active }} class="active"{{ end }}>{{ .Name }}</span>
+        </a>
+      </li>
+      {{- end }}
+    </ul>
+
+    <div class="nav-tools">
+      {{- with site.GetPage "/search" }}
+      <a class="tool-btn" href="{{ .RelPermalink }}" aria-label="站内搜索" title="站内搜索 (Alt + /)" accesskey="/">
+        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      </a>
+      {{- end }}
+
+      {{- with site.Params.admin }}
+        {{- if .enabled }}
+        <details class="admin-menu">
+          <summary class="tool-btn admin-btn" title="写作后台">
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+            <span>管理</span>
+          </summary>
+          <div class="admin-panel">
+            {{- with .local }}
+            <a href="{{ . }}" target="_blank" rel="noopener">
+              <span class="admin-panel-title">本地后台 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg></span>
+              <small>127.0.0.1:8787 · 先双击 myblog_admin.bat</small>
+            </a>
+            {{- end }}
+            {{- with .remote }}
+            <a href="{{ . }}" target="_blank" rel="noopener">
+              <span class="admin-panel-title">网页后台 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path></svg></span>
+              <small>Pages CMS · 换台电脑也能写</small>
+            </a>
+            {{- end }}
+            {{- with .note }}
+            <p class="admin-note">{{ . }}</p>
+            {{- end }}
+          </div>
+        </details>
+        {{- end }}
+      {{- end }}
+
+      {{- if not site.Params.disableThemeToggle }}
+      <button id="theme-toggle" class="tool-btn" accesskey="t" title="切换深浅色 (Alt + T)" aria-label="切换主题">
+        <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      </button>
+      {{- end }}
+    </div>
+  </nav>
+</header>

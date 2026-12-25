@@ -1,0 +1,75 @@
+{{- define "main" }}
+{{- $posts := where site.RegularPages "Params.hiddenInHomeList" "!=" "true" }}
+{{- $latest := first 6 $posts }}
+
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <p class="hero-kicker">{{ site.Params.heroKicker | default "一个不寄居在任何平台的自留地" }}</p>
+    <h1 class="hero-title">{{ site.Params.label.text | default site.Title }}</h1>
+    <p class="hero-desc">
+      {{- with site.Params.homeInfoParams }}{{ .Content | markdownify }}{{ else }}{{ site.Params.description }}{{ end -}}
+    </p>
+    <div class="hero-actions">
+      {{- with index $latest 0 }}
+      <a class="btn btn-primary" href="{{ .RelPermalink }}">读最新一篇<span aria-hidden="true">→</span></a>
+      {{- end }}
+      {{- with site.GetPage "/时间线" }}<a class="btn" href="{{ .RelPermalink }}">时间线</a>{{ end }}
+      {{- with site.GetPage "/搜索" }}<a class="btn" href="{{ .RelPermalink }}">搜一下</a>{{ end }}
+    </div>
+    <dl class="hero-stats">
+      <div><dt>文章</dt><dd>{{ len $posts }}</dd></div>
+      {{- range site.Sections.ByWeight }}
+      <div><dt>{{ .Title }}</dt><dd>{{ len .RegularPagesRecursive }}</dd></div>
+      {{- end }}
+    </dl>
+  </div>
+  {{- with resources.Get site.Params.label.icon }}
+  <div class="hero-mark" aria-hidden="true">
+    {{- $m := . }}{{ if in (slice "jpg" "jpeg" "png" "webp") $m.MediaType.SubType }}{{ $m = $m.Resize "x320" }}{{ end }}
+    <img src="{{ $m.RelPermalink }}" alt="" width="160" height="160">
+  </div>
+  {{- end }}
+</section>
+
+<section class="sections">
+  <h2 class="section-title"><span>分区</span></h2>
+  <div class="section-grid">
+    {{- range site.Sections.ByWeight }}
+    <a class="section-tile" href="{{ .RelPermalink }}">
+      <span class="tile-num">{{ printf "%02d" (len .RegularPagesRecursive) }}</span>
+      <span class="tile-body">
+        <span class="tile-name">{{ .Title }}</span>
+        {{- $desc := or (index .Params "summary") .Params.description }}
+        <span class="tile-desc">{{ $desc | default (printf "%d 篇" (len .RegularPagesRecursive)) }}</span>
+      </span>
+      <span class="tile-arrow" aria-hidden="true">→</span>
+    </a>
+    {{- end }}
+  </div>
+</section>
+
+{{- if $latest }}
+<section class="latest">
+  <h2 class="section-title"><span>最近</span><a class="section-more" href="{{ (site.GetPage "/归档").RelPermalink }}">全部 →</a></h2>
+  <div class="post-list">
+    {{- range $latest }}
+    {{- $sec := .CurrentSection }}
+    <a class="post-card" href="{{ .RelPermalink }}">
+      <div class="card-top">
+        <span class="card-sec">{{ $sec.Title }}</span>
+        <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (site.Params.dateFormat | default "2006年1月2日") }}</time>
+      </div>
+      <h3 class="card-title">{{ .Title }}</h3>
+      <p class="card-desc">{{ .Summary | plainify | htmlUnescape | truncate 96 }}</p>
+      <div class="card-foot">
+        <span>{{ .ReadingTime }} 分钟</span>
+        <span class="card-arrow" aria-hidden="true">→</span>
+      </div>
+    </a>
+    {{- end }}
+  </div>
+</section>
+{{- end }}
+
+{{- end }}

@@ -27,7 +27,29 @@
 | 搜索 | `/搜索/` | 纯前端搜索，索引为构建产物 `public/index.json` |
 | 标签 | `/tags/<标签>/` | front matter 里写了 `tags` 才生成，标签汇总页在 `/tags/` |
 | 导出 | 每篇文章底部 | Markdown 下载 + PDF（浏览器打印） |
+| 管理入口 | 顶栏右上「管理」 | 点开是两项：本地后台（`127.0.0.1:8787`，要先跑 `myblog_admin.bat`）和网页后台（Pages CMS，换台电脑也能写）；`params.admin.enabled: false` 可整体隐藏 |
 | 404 | 任意错误地址 | 中文提示 + 搜索/时间线/首页三个出口 + 最近 5 篇 |
+
+## 版式与视觉
+
+视觉是「墨底 + 剑光」：深色近墨（`#0a0b0e`）、浅色宣纸（`#f6f2ea`），暖金作主色（浅色 `#9a6c22` / 深色 `#d8b26a`），标题走宋体（`--font-serif`）、正文无衬线、代码等宽。
+
+实现方式是**保留 PaperMod 当引擎，只换模板加皮肤**：主题的深浅切换、代码复制、搜索、锚点脚本一个没动，`layouts/` 里覆盖 `index.html`（首页）、`list.html`（列表）、`single.html`（文章页）、`_partials/header.html`（顶栏），皮肤全部在 `assets/css/extended/skin.css`。PaperMod 会把 `css/extended/*.css` 按字母序拼进同一个 bundle，所以 `skin.css` 天然排在 `site.css` 之后。
+
+改外观只需要动 `skin.css` 顶部的设计令牌：
+
+| 令牌 | 作用 |
+| :--- | :--- |
+| `--bg` / `--bg-soft` / `--card` | 页面底色 / 次级底色 / 卡片底色（深浅各一套） |
+| `--text` / `--dim` / `--line` | 正文色 / 次要文字 / 分隔线 |
+| `--accent` / `--accent-2` / `--accent-wash` | 主色 / 渐变副色 / 主色淡底（选中态、悬停底色） |
+| `--font-serif` | 标题字体栈，换字体改这一行 |
+| `--radius` / `--header-height` / `--main-width` | 圆角 / 顶栏高度 / 内容宽度 |
+
+两个和主题冲突的点已经写在注释里，改皮肤时别删：
+
+1. PaperMod 给非文章页的 `body` 加 `.list`，且 `.list{background:var(--code-bg)}` 特异性高于 `body`，所以皮肤里必须写 `body, body.list{background-color:var(--bg)}`，否则列表页和首页底色会不一致。
+2. 主题的 `.header-nav a{display:block}` 会盖掉 `.brand{display:flex}`，品牌区会错位，所以统一用 `.header-nav > .brand`、`.header-nav .tool-btn` 这种更高特异性的选择器。
 
 ## 目录结构
 
@@ -48,12 +70,13 @@ myblog/
 ├── assets/
 │   ├── css/extended/
 │   │   ├── export.css                # 导出按钮 + 打印排版
-│   │   └── site.css                  # 首页留白、时间线计数等微调
+│   │   ├── site.css                  # 首页留白、时间线计数等微调
+│   │   └── skin.css                  # 整套皮肤：设计令牌、顶栏、hero、卡片、正文、目录、时间线（约 1600 行）
 │   └── images/                       # 会被 Hugo 处理成 WebP + 响应式尺寸
 │       ├── blog/                     # 文章配图
 │       ├── tool/typora/              # 教学截图
 │       ├── study/math/               # 数轴图
-│       └── brand/logo-512.png        # 导航栏图标（构建时缩到 26px 高）
+│       └── brand/logo-512.png        # 导航栏图标（构建时缩到 32px 高）
 ├── content/
 │   ├── 学习/
 │   │   ├── _index.md                 # 分区页：学习
@@ -77,6 +100,9 @@ myblog/
 ├── layouts/
 │   ├── 404.html                      # 中文 404
 │   ├── archives.html                 # 时间线模板（覆盖主题，月份输出「12月」）
+│   ├── index.html                    # 首页：hero + 分区磁贴 + 最近 6 篇
+│   ├── list.html                     # 分区 / 分类 / 标签列表卡片流 + 自定义分页
+│   ├── single.html                   # 文章页：面包屑 + 正文 720px + 右侧吸顶目录 + 阅读进度条
 │   ├── _default/single.md            # 导出 Markdown 用的输出模板
 │   ├── _markup/
 │   │   ├── render-codeblock-mermaid.html
@@ -86,6 +112,7 @@ myblog/
 │       ├── comments.html             # Giscus 评论区（懒加载 + 跟随主题）
 │       ├── extend_head.html          # 按需注入 MathJax / Mermaid（有公式才加载）
 │       ├── extend_post_content.html  # 文章底部导出按钮
+│       ├── header.html               # 顶栏：品牌 + 菜单 + 搜索 / 管理入口 / 主题切换
 │       └── math.html                 # MathJax 配置
 ├── static/                           # 只放原样发布的东西，不参与图片处理
 │   ├── favicon.ico                   # 16/32/48 三个尺寸打包在一个 ICO 里
@@ -495,7 +522,10 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | `languages.zh-cn` | `label`（语言名）、`title`、`locale`；**没有** `languageName` 这个键，Hugo 0.158 起已移除 |
 | `menu.main` | 顶部导航，当前 6 项：首页 / 学习 / 工具 / 归档 / 时间线 / 搜索 |
 | `params.mainSections` | 首页列出的分区：学习、工具、归档 |
-| `params.label` | 导航栏文字与图标（`icon` 指向 `assets/` 下的图，`iconHeight: 26`） |
+| `params.label` | 导航栏文字与图标（`icon` 指向 `assets/` 下的图，构建时缩到 32px 高） |
+| `params.tagline` | 品牌副标「墨与剑的记事本」，显示在顶栏站名下面 |
+| `params.heroKicker` | 首页 hero 上方那行小字 |
+| `params.admin` | 顶栏「管理」入口：`enabled` 总开关，`local` 本地后台地址，`remote` Pages CMS 地址，`note` 面板底注 |
 | `params.description` | 站点描述，用于 `<meta name="description">` 和分享卡片 |
 | `params.homeInfoParams` | 首页简介的标题和正文 |
 | `params.dateFormat` | `2006年1月2日`，统一列表和文章页的日期格式 |
@@ -541,19 +571,15 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 
 ## 日期格式这个坑（Pages CMS 用户必看）
 
-Pages CMS 保存的日期是 `2026-12-25T20:38+08:00`——带时区、**但没有秒**。Hugo 默认只认带秒的 RFC3339，遇到这种日期会直接报 `the "date" front matter field is not a parsable date` 并中止构建。所以 `hugo.yaml` 里加了 `frontmatter.date` 白名单，把无秒的写法也收进来：
+Pages CMS 保存的日期是 `2026-12-25T20:38+08:00`——带时区、**但没有秒**。Hugo 默认只认带秒的 RFC3339，遇到这种日期会直接报 `the "date" front matter field is not a parsable date` 并中止构建。
 
-```yaml
-frontmatter:
-  date:
-    - "2006-01-02T15:04:05Z07:00"
-    - "2006-01-02T15:04Z07:00"      # Pages CMS 用的就是这个
-    - "2006-01-02T15:04:05"
-    - "2006-01-02T15:04"
-    - "2006-01-02"
-```
+最初的解法是在 `hugo.yaml` 里加 `frontmatter.date` 白名单，把无秒写法收进来。**这个做法是错的**：实测（4 种变体：列表形式、只留一条、写成字符串、整段保留）都会让 Hugo 日期解析静默失败，全站文章日期变成 `0001-01-01`，`hugo list all` 一眼就能看到。现在的做法是：
 
-`check-content.mjs` 现在也按同一套格式严格校验，`2026/12/25` 这种 JS 能认、Hugo 不认的写法会在本地就报错，不会等到 Actions 上才炸。
+1. `hugo.yaml` 里**没有** `frontmatter:` 配置块，日期完全交给 Hugo 默认解析；
+2. `.pages.yml` 里三处 `date` 字段都设成 `time: false`——Pages CMS 只把日期存到「天」（`2026-12-25`），不写时分和时区，这个格式 Hugo 永远认；
+3. `scripts/check-content.mjs` 仍按 Hugo 的白名单校验（`HUGO_DATE` 正则），无秒的 ISO 时间会被判错，作为护栏拦住手写 front matter 的失误。
+
+要精确到时间的文章，直接在文件里手写带秒的 `date: 2026-12-25T20:38:00+08:00` 即可。
 
 ## License
 
