@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="admin-token" content="%%ADMIN_TOKEN%%" />
+    <title>湫境剑 · 写作后台</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231a2230'/><path d='M16 6l2 12h-4zM13 19h6l1 3h-8z' fill='%23fff'/><circle cx='16' cy='25' r='2' fill='%23c6a15b'/></svg>" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">湫</span>
+        <div>
+          <strong>湫境剑 · 写作后台</strong>
+          <small>本地运行，改动直接写进 content/</small>
+        </div>
+      </div>
+      <div class="topbar-meta" id="gitMeta">读取中…</div>
+      <div class="topbar-actions">
+        <button id="btnBuild" class="btn">构建 + 体检</button>
+        <button id="btnPublish" class="btn primary">发布</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="pane list-pane">
+        <div class="pane-head">
+          <input id="search" type="search" placeholder="搜索标题 / 标签" />
+          <button id="btnNew" class="btn small">新建</button>
+        </div>
+        <div id="postList" class="post-list"></div>
+      </aside>
+
+      <section class="pane edit-pane">
+        <div class="pane-head editor-head">
+          <div class="tabs" id="tabs">
+            <button data-tab="article" class="tab active">表单 + 正文</button>
+            <button data-tab="source" class="tab">整篇源码</button>
+          </div>
+          <div class="editor-actions">
+            <span id="dirtyDot" class="dot" title="有未保存改动"></span>
+            <button id="btnPreview" class="btn small">刷新预览</button>
+            <button id="btnSave" class="btn small primary">保存 ⌘S</button>
+            <button id="btnDelete" class="btn small danger">移入回收站</button>
+          </div>
+        </div>
+
+        <div class="editor-body">
+          <div id="viewArticle" class="view">
+            <div class="fields">
+              <label class="field span2">
+                <span>标题</span>
+                <input id="fTitle" type="text" placeholder="文章标题" />
+              </label>
+              <label class="field">
+                <span>时间</span>
+                <input id="fDate" type="datetime-local" step="1" />
+              </label>
+              <label class="field">
+                <span>分类</span>
+                <div id="fCategories" class="chips"></div>
+              </label>
+              <label class="field span2">
+                <span>标签（逗号分隔）</span>
+                <input id="fTags" type="text" placeholder="数学二, 极限" />
+              </label>
+              <label class="field span2">
+                <span>摘要</span>
+                <textarea id="fSummary" rows="2" placeholder="列表页和搜索结果里显示的一句话"></textarea>
+              </label>
+              <label class="field inline">
+                <input id="fDraft" type="checkbox" />
+                <span>草稿（不发布）</span>
+              </label>
+              <label class="field inline">
+                <input id="fMermaid" type="checkbox" />
+                <span>包含 Mermaid 图</span>
+              </label>
+              <label class="field inline">
+                <input id="fHideExport" type="checkbox" />
+                <span>隐藏导出按钮</span>
+              </label>
+            </div>
+
+            <div class="md-toolbar" id="mdToolbar">
+              <button data-md="h2" title="二级标题">H2</button>
+              <button data-md="bold" title="加粗"><b>B</b></button>
+              <button data-md="italic" title="斜体"><i>I</i></button>
+              <button data-md="link" title="链接">链接</button>
+              <button data-md="image" title="上传图片">图片</button>
+              <button data-md="code" title="代码块">&lt;/&gt;</button>
+              <button data-md="inlineCode" title="行内代码">`x`</button>
+              <button data-md="math" title="块级公式">∑</button>
+              <button data-md="table" title="表格">表格</button>
+              <button data-md="quote" title="引用">引用</button>
+              <button data-md="ul" title="列表">· 列表</button>
+              <span class="spacer"></span>
+              <span id="wordCount" class="hint"></span>
+            </div>
+            <textarea id="fBody" class="body-editor" spellcheck="false" placeholder="正文 Markdown…"></textarea>
+          </div>
+
+          <div id="viewSource" class="view hidden">
+            <p class="hint" id="sourceHint">整篇源码（含 front matter），分区页和功能页用这个模式编辑。</p>
+            <textarea id="fRaw" class="body-editor raw-editor" spellcheck="false"></textarea>
+          </div>
+        </div>
+
+        <div id="console" class="console hidden">
+          <div class="console-head">
+            <span id="consoleTitle">输出</span>
+            <button id="btnCloseConsole" class="btn tiny">关闭</button>
+          </div>
+          <pre id="consoleBody"></pre>
+        </div>
+      </section>
+
+      <aside class="pane preview-pane">
+        <div class="pane-head">
+          <span id="previewLabel" class="hint">预览</span>
+          <div>
+            <a id="previewOpen" class="btn tiny" href="#" target="_blank" rel="noreferrer">新窗口</a>
+            <button id="btnReloadPreview" class="btn tiny">刷新</button>
+          </div>
+        </div>
+        <iframe id="preview" title="预览"></iframe>
+      </aside>
+    </main>
+
+    <input id="filePicker" type="file" accept="image/*" hidden />
+
+    <dialog id="newDialog">
+      <form method="dialog" class="dialog-form">
+        <h3>新建文章</h3>
+        <label class="field">
+          <span>分区</span>
+          <select id="newSection"></select>
+        </label>
+        <label class="field">
+          <span>标题</span>
+          <input id="newTitle" type="text" placeholder="例如：数学二 第三章 不定积分" />
+        </label>
+        <div class="dialog-actions">
+          <button value="cancel" class="btn small">取消</button>
+          <button value="ok" id="btnCreate" class="btn small primary">创建并编辑</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

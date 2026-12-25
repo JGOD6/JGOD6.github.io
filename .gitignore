@@ -1,6 +1,7 @@
-public/
-resources/
+# 只忽略站点根目录的构建产物（不要写成 public/，否则会误伤 admin/public 后台界面）
+/public/
+/resources/
 .hugo_build.lock
 
 # 后台「移入回收站」的文件放这里，不进版本库
-.trash/
+/.trash/
