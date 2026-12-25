@@ -59,6 +59,11 @@ const el = {
   sheetDiff: $("sheetDiff"),
   sheetTags: $("sheetTags"),
   sheetTrash: $("sheetTrash"),
+  sheetSections: $("sheetSections"),
+  sectionList: $("sectionList"),
+  sectionMeta: $("sectionMeta"),
+  btnSectionNew: $("btnSectionNew"),
+  btnSectionRefresh: $("btnSectionRefresh"),
   tagSearch: $("tagSearch"),
   tagList: $("tagList"),
   tagMeta: $("tagMeta"),
@@ -659,12 +664,105 @@ function switchSheet(tab) {
   el.sheetDiff.classList.toggle("hidden", tab !== "diff");
   el.sheetTags.classList.toggle("hidden", tab !== "tags");
   el.sheetTrash.classList.toggle("hidden", tab !== "trash");
+  el.sheetSections.classList.toggle("hidden", tab !== "sections");
   el.sheetHint.textContent = "";
   if (tab === "overview") loadOverview();
   if (tab === "media") loadMedia();
   if (tab === "diff") loadDiff();
   if (tab === "tags") loadTags();
   if (tab === "trash") loadTrash();
+  if (tab === "sections") loadSectionManager();
+}
+
+/* ---------------- 分区管理 ---------------- */
+
+async function loadSectionManager() {
+  el.sectionList.innerHTML = `<p class="hint">读取中…</p>`;
+  try {
+    const d = await api("/api/sections");
+    state.sections = d.sections;
+    renderSectionManager();
+  } catch (e) {
+    el.sectionList.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+  }
+}
+
+function renderSectionManager() {
+  const items = state.sections;
+  el.sectionMeta.textContent = `${items.length} 个分区`;
+  if (!items.length) {
+    el.sectionList.innerHTML = `<p class="hint">还没有分区，点「＋ 新建分区」。</p>`;
+    return;
+  }
+
+  el.sectionList.innerHTML = items
+    .map((s) => {
+      const indent = s.depth > 1 ? "　".repeat(s.depth - 1) + "› " : "";
+      return `<div class="section-row" data-path="${escapeHtml(s.path)}" data-name="${escapeHtml(s.name)}" data-title="${escapeHtml(
+        s.title
+      )}" data-weight="${s.weight}" data-parent="${escapeHtml(s.parent)}">
+        <span class="sec-path" title="${escapeHtml(s.parent || "content")}/">
+          ${escapeHtml(indent + s.name)}
+        </span>
+        <input class="sec-title" value="${escapeHtml(s.title)}" spellcheck="false" title="列表页上的分区名" />
+        <input class="sec-weight" type="number" step="1" value="${s.weight}" title="排序权重，越小越靠前" />
+        <span class="m">${s.total !== s.articles ? `本层 ${s.articles} · 共 ${s.total} 篇` : `${s.articles} 篇`}</span>
+        <button class="btn tiny" data-act="save">保存</button>
+        <button class="btn tiny" data-act="rename" title="改目录名，会改变文章网址">改目录</button>
+        <button class="btn tiny" data-act="delete" title="只允许空分区">删除</button>
+      </div>`;
+    })
+    .join("");
+}
+
+async function saveSectionRow(row) {
+  const path = row.dataset.path;
+  const title = row.querySelector(".sec-title").value.trim();
+  const weight = Number(row.querySelector(".sec-weight").value || 0);
+  try {
+    const r = await api("/api/sections/update", { method: "POST", body: { path, title, weight } });
+    state.sections = r.sections;
+    renderSectionManager();
+    await loadPosts();
+    toast(`已更新 ${title || path}`);
+  } catch (e) {
+    toast(`保存失败：${e.message}`, "error");
+  }
+}
+
+async function renameSectionRow(row) {
+  const path = row.dataset.path;
+  const oldName = row.dataset.name;
+  const name = prompt(`改目录名（现在是「${oldName}」）\n注意：文章的网址会跟着变；顶栏分区还会同步 categories。`, oldName);
+  if (name === null) return;
+  const next = name.trim();
+  if (!next || next === oldName) return;
+  const title = row.querySelector(".sec-title").value.trim() || next;
+
+  try {
+    const r = await api("/api/sections/rename", { method: "POST", body: { path, name: next, title } });
+    toast(
+      `目录改为 ${r.path}${r.categoriesChanged ? ` · 顺手更新 ${r.categoriesChanged} 篇文章的 categories` : ""}`
+    );
+    await loadPosts();
+    await loadSectionManager();
+  } catch (e) {
+    toast(`改名失败：${e.message}`, "error");
+  }
+}
+
+async function deleteSectionRow(row) {
+  const path = row.dataset.path;
+  const name = row.dataset.name;
+  if (!confirm(`删除分区「${name}」？\n整个目录会移进回收站（可从回收站恢复），.pages.yml 里的对应配置一并移除。`)) return;
+  try {
+    const r = await api("/api/sections/delete", { method: "POST", body: { path } });
+    toast(`已删除 ${path}${r.pagesRemoved ? ` · 清掉 ${r.pagesRemoved} 段 Pages CMS 配置` : ""}`);
+    await loadPosts();
+    await loadSectionManager();
+  } catch (e) {
+    toast(`删除失败：${e.message}`, "error");
+  }
 }
 
 /* ---------------- 标签管理 ---------------- */
@@ -1063,6 +1161,22 @@ el.tagList.addEventListener("click", (e) => {
     renderList();
     toast(`显示带「${row.dataset.from}」的文章`);
   }
+});
+
+/* 分区管理 */
+el.sectionList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const row = btn.closest(".section-row");
+  if (btn.dataset.act === "save") return saveSectionRow(row);
+  if (btn.dataset.act === "rename") return renameSectionRow(row);
+  if (btn.dataset.act === "delete") return deleteSectionRow(row);
+});
+
+el.btnSectionRefresh.addEventListener("click", () => loadSectionManager());
+el.btnSectionNew.addEventListener("click", () => {
+  el.workbench.close();
+  openSectionDialog(el.filterSection || "");
 });
 
 /* 回收站 */

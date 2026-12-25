@@ -587,7 +587,7 @@ async function batchEdit({ paths, action, value }) {
 
       if (action === "trash") {
         const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-        const dest = path.join(TRASH, stamp, path.relative(CONTENT, abs));
+        const dest = path.join(TRASH, stamp, path.relative(ROOT, abs));
         await fsp.mkdir(path.dirname(dest), { recursive: true });
         await fsp.rename(abs, dest);
         results.push({ path: rel, ok: true });
@@ -603,7 +603,8 @@ async function batchEdit({ paths, action, value }) {
       const entries = JSON.parse(JSON.stringify(page.entries));
       const setKey = (key, v, type) => {
         const i = entries.findIndex((e) => e.key === key);
-        if (i >= 0) entries[i] = { key, value: v, type };
+        // 保留 style / quoted：原文是「一行一个 - 」的块数组就别压成 ["a","b"]
+        if (i >= 0) entries[i] = { ...entries[i], key, value: v, type };
         else entries.push({ key, value: v, type });
       };
 
@@ -748,13 +749,318 @@ async function renameTag({ from, to }) {
     }
     const i = entries.findIndex((e) => e.key === "tags");
     if (i >= 0) {
-      if (next.length) entries[i] = { key: "tags", value: next, type: "array" };
+      if (next.length) entries[i] = { ...entries[i], value: next, type: "array" };
       else entries.splice(i, 1);
     }
     await fsp.writeFile(abs, fm.build(fm.stringify(entries), page.body), "utf8");
     touched.push(p.path);
   }
   return { ok: true, changed: touched.length, paths: touched };
+}
+
+/* ---------- 分区管理（重命名 / 排序 / 删除） ---------- */
+
+/** 分区清单：目录 + _index.md 里的标题与 weight + 文章数（含子分区） */
+function listSections() {
+  const out = [];
+
+  // 只数 .md，不碰 listPosts：那边要调 hugo list all，分区页会被拖慢到一两秒
+  const countMd = (dir) => {
+    let direct = 0;
+    let total = 0;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) {
+        total += e.name.startsWith(".") ? 0 : countMd(path.join(dir, e.name)).total;
+      } else if (e.isFile() && e.name.endsWith(".md") && e.name !== "_index.md") {
+        direct++;
+        total++;
+      }
+    }
+    return { direct, total };
+  };
+
+  const visit = (dir, depth) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith(".")) continue;
+      const child = path.join(dir, e.name);
+      const dirRel = toPosix(path.relative(CONTENT, child));
+      const idx = path.join(child, "_index.md");
+      let title = e.name;
+      let summary = "";
+      let weight = 0;
+      let hasIndex = false;
+      if (fs.existsSync(idx)) {
+        try {
+          const page = readPage(idx);
+          title = String(page.data.title || e.name);
+          summary = String(page.data.summary || "");
+          weight = Number(page.data.weight || 0);
+          hasIndex = true;
+        } catch {}
+      }
+      const n = countMd(child);
+      out.push({
+        path: dirRel,
+        name: e.name,
+        parent: depth === 1 ? "" : dirRel.slice(0, dirRel.lastIndexOf("/")),
+        depth,
+        title,
+        summary,
+        weight,
+        hasIndex,
+        articles: n.direct,
+        total: n.total,
+      });
+      visit(child, depth + 1);
+    }
+  };
+
+  visit(CONTENT, 1);
+  return out.sort((a, b) => a.path.localeCompare(b.path, "zh"));
+}
+
+/** 从 .pages.yml 里摘掉引用某个目录的块（collection 与 section file 各一块） */
+function removePagesBlocks(text, dirRel) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let removed = 0;
+  let i = 0;
+
+  while (i < lines.length) {
+    if (/^      - name: /.test(lines[i])) {
+      let j = i + 1;
+      while (j < lines.length && !/^ {0,6}- name: /.test(lines[j]) && !/^\S/.test(lines[j])) j++;
+      const block = lines.slice(i, j).join("\n");
+      const hit =
+        block.includes(`path: content/${dirRel}\n`) ||
+        block.includes(`path: content/${dirRel}/_index.md\n`) ||
+        block.endsWith(`path: content/${dirRel}`) ||
+        block.endsWith(`path: content/${dirRel}/_index.md`);
+      if (hit) {
+        removed++;
+        // 块前后各有一个空行，删完只留一个，否则会留下双空行
+        const prevBlank = out.length > 0 && out[out.length - 1].trim() === "";
+        const nextBlank = j < lines.length && lines[j].trim() === "";
+        i = prevBlank && nextBlank ? j + 1 : j;
+        continue;
+      }
+      out.push(...lines.slice(i, j));
+      i = j;
+      continue;
+    }
+    out.push(lines[i]);
+    i++;
+  }
+
+  return { text: out.join("\n"), removed };
+}
+
+/** 改 _index.md 的 title / summary / weight；不存在就建一个最小分区页 */
+function writeSectionMeta(dirAbs, { title, summary, weight }) {
+  const idx = path.join(dirAbs, "_index.md");
+  if (!fs.existsSync(idx)) {
+    if (title === undefined && summary === undefined && weight === undefined) return;
+    const lines = ["---"];
+    if (title !== undefined) lines.push(`title: ${JSON.stringify(title)}`);
+    if (summary !== undefined) lines.push(`summary: ${JSON.stringify(summary)}`);
+    if (weight !== undefined) lines.push(`weight: ${weight}`);
+    lines.push("---", "", `# ${title || path.basename(dirAbs)}`, "");
+    fs.writeFileSync(idx, lines.join("\n"), "utf8");
+    return;
+  }
+
+  const page = readPage(idx);
+  const entries = JSON.parse(JSON.stringify(page.entries || []));
+  const hadWeight = entries.some((e) => e.key === "weight");
+  const setKey = (key, value, type) => {
+    const i = entries.findIndex((e) => e.key === key);
+    if (i >= 0) entries[i] = { ...entries[i], key, value, type };
+    else entries.push({ key, value, type });
+  };
+  if (title !== undefined) setKey("title", String(title), "string");
+  if (summary !== undefined) setKey("summary", String(summary), "string");
+  // 0 就是「跟随默认」：原本没写过的不新增，原本写过的删掉，排序改回默认时文件也回到原样
+  if (weight !== undefined) {
+    const n = Number(weight);
+    const at = entries.findIndex((e) => e.key === "weight");
+    if (n === 0) {
+      if (at >= 0) entries.splice(at, 1);
+    } else if (at >= 0) {
+      entries[at] = { key: "weight", value: n, type: "number" };
+    } else {
+      entries.push({ key: "weight", value: n, type: "number" });
+    }
+  }
+
+  const raw = fm.stringify(entries);
+  const body = page.body || "";
+  // 分区页大多只有 front matter，没有正文：照原文件尾部有没有换行来写，别凭空多一行
+  const out = body.trim()
+    ? fm.build(raw, body)
+    : `---\n${raw}\n---${/\n$/.test(page.text || "") ? "\n" : ""}`;
+  fs.writeFileSync(idx, out, "utf8");
+}
+
+/** 顶栏「改名」联动：.pages.yml 里的路径、label、categories 取值一起搬 */
+function retargetPagesYml(oldRel, newRel, { label, topOld, topNew } = {}) {
+  const file = path.join(ROOT, ".pages.yml");
+  if (!fs.existsSync(file)) return { touched: false };
+  let text = fs.readFileSync(file, "utf8");
+  const before = text;
+
+  text = text.split(`path: content/${oldRel}/_index.md`).join(`path: content/${newRel}/_index.md`);
+  text = text.split(`path: content/${oldRel}\n`).join(`path: content/${newRel}\n`);
+
+  if (topOld && topNew && topOld !== topNew) {
+    // categories 的下拉取值、以及「新建××笔记」这种按钮文案，都跟着顶层分区走
+    text = text.split(`values: [${topOld}]`).join(`values: [${topNew}]`);
+    text = text.split(`values: ["${topOld}"]`).join(`values: ["${topNew}"]`);
+    text = text.split(`新建${topOld}笔记`).join(`新建${topNew}笔记`);
+  }
+  if (label) {
+    // collection 块里 label 排在 path 前面，所以按 path 行往回找块内的 label 行
+    const lines = text.split("\n");
+    let touchedLabel = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (line !== `path: content/${newRel}` && line !== `path: content/${newRel}/_index.md`) continue;
+      for (let j = i; j >= 0 && j > i - 12; j--) {
+        if (/^ {8}label: /.test(lines[j])) {
+          lines[j] = `        label: ${JSON.stringify(label)}`;
+          touchedLabel = true;
+          break;
+        }
+        if (/^ {0,6}- name: /.test(lines[j])) break;
+      }
+    }
+    if (touchedLabel) text = lines.join("\n");
+  }
+
+  if (text !== before) {
+    fs.writeFileSync(file, text, "utf8");
+    return { touched: true };
+  }
+  return { touched: false };
+}
+
+/** 顶层分区改名时，后代文章的 categories 也要跟着改，不然站内分类会分裂成新旧两份 */
+async function retargetCategories(oldTop, newTop) {
+  let changed = 0;
+  for (const p of listPosts()) {
+    if (p.kind !== "article") continue;
+    if (!p.categories.includes(oldTop)) continue;
+    const abs = safeContentPath(p.path, { mustExist: true });
+    const page = readPage(abs);
+    const entries = JSON.parse(JSON.stringify(page.entries));
+    const i = entries.findIndex((e) => e.key === "categories");
+    if (i < 0) continue;
+    const next = [...new Set(p.categories.map((c) => (c === oldTop ? newTop : c)))];
+    entries[i] = { ...entries[i], value: next, type: "array" };
+    await fsp.writeFile(abs, fm.build(fm.stringify(entries), page.body), "utf8");
+    changed++;
+  }
+  return changed;
+}
+
+async function renameSection({ path: rel, name, title, label }) {
+  const dirAbs = sectionDirByName(rel);
+  if (!dirAbs) throw httpError(404, `分区不存在：${rel}`);
+  if (dirAbs === CONTENT) throw httpError(400, "不能重命名 content 根目录");
+
+  const oldRel = toPosix(path.relative(CONTENT, dirAbs));
+  const oldName = path.basename(dirAbs);
+  const oldTop = oldRel.split("/")[0];
+  const parentRel = oldRel.includes("/") ? oldRel.slice(0, oldRel.lastIndexOf("/")) : "";
+
+  const newName = String(name || oldName).trim();
+  if (!newName) throw httpError(400, "目录名不能为空");
+  if (newName.length > 40) throw httpError(400, "目录名太长（40 字以内）");
+  if (/[\\/:*?"<>|\r\n\t]/.test(newName) || newName.startsWith(".")) {
+    throw httpError(400, '目录名不能包含 \\ / : * ? " < > | 或以 . 开头');
+  }
+
+  const newRel = parentRel ? `${parentRel}/${newName}` : newName;
+  const newAbs = path.join(CONTENT, newRel);
+  const dirChanged = newName !== oldName;
+  if (dirChanged && fs.existsSync(newAbs)) throw httpError(409, `已经存在同名目录：${newRel}`);
+
+  if (dirChanged) await fsp.rename(dirAbs, newAbs);
+
+  const target = dirChanged ? newAbs : dirAbs;
+  const meta = {};
+  if (title !== undefined) meta.title = String(title);
+  if (Object.keys(meta).length) writeSectionMeta(target, meta);
+
+  let categoriesChanged = 0;
+  if (dirChanged) {
+    retargetPagesYml(oldRel, newRel, {
+      label: label || title,
+      topOld: oldRel.includes("/") ? "" : oldName,
+      topNew: oldRel.includes("/") ? "" : newName,
+    });
+    // 只有顶层目录改名才动 categories：子分区不进 categories
+    if (!parentRel) categoriesChanged = await retargetCategories(oldName, newName);
+  } else if (label) {
+    retargetPagesYml(oldRel, newRel, { label });
+  }
+
+  return { ok: true, path: newRel, renamed: dirChanged, categoriesChanged };
+}
+
+async function updateSection({ path: rel, title, summary, weight }) {
+  const dirAbs = sectionDirByName(rel);
+  if (!dirAbs) throw httpError(404, `分区不存在：${rel}`);
+  if (weight !== undefined && !Number.isFinite(Number(weight))) throw httpError(400, "weight 必须是数字");
+  writeSectionMeta(dirAbs, {
+    title: title === undefined ? undefined : String(title).trim(),
+    summary: summary === undefined ? undefined : String(summary).trim(),
+    weight: weight === undefined ? undefined : Number(weight),
+  });
+  return { ok: true, sections: listSections() };
+}
+
+/** 删除分区：只允许空目录（除了 _index.md），整目录进回收站，.pages.yml 里的块一起摘掉 */
+async function deleteSection({ path: rel }) {
+  const dirAbs = sectionDirByName(rel);
+  if (!dirAbs) throw httpError(404, `分区不存在：${rel}`);
+  const dirRel = toPosix(path.relative(CONTENT, dirAbs));
+
+  const left = [];
+  const scan = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) scan(p);
+      else if (!(e.name === "_index.md" && path.dirname(p) === dirAbs)) left.push(toPosix(path.relative(dirAbs, p)));
+    }
+  };
+  scan(dirAbs);
+
+  if (left.length) {
+    throw httpError(409, `分区里还有 ${left.length} 个文件（如 ${left.slice(0, 3).join("、")}），先把它们挪走或删掉`);
+  }
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const dest = path.join(TRASH, stamp, "content", dirRel);
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  await fsp.rename(dirAbs, dest);
+
+  const pagesFile = path.join(ROOT, ".pages.yml");
+  let pagesRemoved = 0;
+  if (fs.existsSync(pagesFile)) {
+    const { text, removed } = removePagesBlocks(fs.readFileSync(pagesFile, "utf8"), dirRel);
+    if (removed) {
+      fs.writeFileSync(pagesFile, text, "utf8");
+      pagesRemoved = removed;
+    }
+  }
+
+  return { ok: true, trashedTo: relToRoot(dest), pagesRemoved };
 }
 
 /* ---------- hugo server（预览） ---------- */
@@ -864,6 +1170,11 @@ async function handleApi(req, res, url) {
     return json(res, 200, { tags: tagStats() });
   }
 
+  if (req.method === "GET" && route === "/api/sections") {
+    const sections = listSections();
+    return json(res, 200, { sections, contentDir: "content" });
+  }
+
   // 注意：POST /api/trash 是「移入回收站」，这里的 GET 是列回收站
   if (req.method === "GET" && route === "/api/trash") {
     const items = listTrash();
@@ -918,7 +1229,10 @@ async function handleApi(req, res, url) {
       }
 
       const raw = fm.stringify(entries);
-      const text = fm.build(raw, markdown || "");
+      // 新建时正文前补一个空行（front matter 与正文之间留白）；改旧文则原样保留
+      const md = String(markdown || "");
+      const bodyText = created && !/^[\r\n]/.test(md) ? "\n" + md : md;
+      const text = fm.build(raw, bodyText);
       await fsp.mkdir(path.dirname(abs), { recursive: true });
       await fsp.writeFile(abs, text, "utf8");
       const rel = relToRoot(abs);
@@ -943,10 +1257,23 @@ async function handleApi(req, res, url) {
     if (route === "/api/trash") {
       const abs = safeContentPath(body.path, { mustExist: true });
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      const dest = path.join(TRASH, stamp, path.relative(CONTENT, abs));
+      // 存相对项目根的路径（带 content/ 前缀），恢复时才能原样搬回去
+      const dest = path.join(TRASH, stamp, path.relative(ROOT, abs));
       await fsp.mkdir(path.dirname(dest), { recursive: true });
       await fsp.rename(abs, dest);
       return json(res, 200, { ok: true, trashedTo: relToRoot(dest) });
+    }
+
+    if (route === "/api/sections/rename") {
+      return json(res, 200, await renameSection(body));
+    }
+
+    if (route === "/api/sections/update") {
+      return json(res, 200, await updateSection(body));
+    }
+
+    if (route === "/api/sections/delete") {
+      return json(res, 200, await deleteSection(body));
     }
 
     if (route === "/api/trash/restore") {

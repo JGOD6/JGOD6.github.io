@@ -47,9 +47,18 @@
 | :--- | :--- |
 | 概览 | 已发布 / 草稿 / 总字数 / 标签数 / 图片数与体积 / `public` 体积 / 待提交文件数；最近编辑 8 条；待办四组（草稿没发、缺摘要、没标签、缺日期），点条目直接跳去改 |
 | 图片库 | `assets/images` + `static/images` 合并去重（同 URL 优先 `assets` 版本），搜索、上传、插入正文、复制 URL、删除（进回收站）。缩略图走后端读盘，不依赖 Hugo 有没有处理过 |
+| 分区 | 每个分区的目录名 / 标题 / `weight` 一行改完点保存；「改目录」重命名目录，「删除」只允许空分区 |
 | 标签 | 全局标签与使用篇数；改名就是全局替换，改成已有名字等于合并，清空等于从所有文章删掉；「看文章」把左栏按该标签过滤 |
 | 回收站 | `.trash/` 里的文件（含被删的图片），显示原路径、体积、时间；「恢复」搬回原位置，原位置有同名文件会拒绝 |
 | 待发布改动 | `git diff HEAD --numstat` 逐文件增删行，新文件标「新文件」；提交前先看一眼都动了什么 |
+
+### 分区页签做了什么
+
+| 操作 | 会改哪些文件 | 要注意 |
+| :--- | :--- | :--- |
+| 保存 | `_index.md` 的 `title` / `summary` / `weight` | `weight` 越小排越前；填 `0` 等于「跟随默认」，会把这一行删掉而不是写 `weight: 0` |
+| 改目录 | 目录名 + `.pages.yml` 里的 `path` / `label` / `values` / 「新建××笔记」 | **文章网址跟着变**；改的是顶层分区时，所有后代文章的 `categories` 会一起改名，避免站内分类分裂成新旧两份 |
+| 删除 | 整目录搬进 `.trash/`，并摘掉 `.pages.yml` 里对应两段配置 | 只允许空分区（除 `_index.md` 外没有文件、也没有子目录）；非空会直接拒绝并告诉你有几个文件 |
 
 ## 设计上的取舍
 
@@ -57,7 +66,7 @@
 - **只绑本机**：监听 `127.0.0.1` 并校验 `Host` 头，别的机器连不上；每次启动生成随机 token 注入页面，写操作都要带 `x-admin-token`。跨源网页读不到响应体（无 CORS 头），表单 POST 又缺 token，所以风险面只有本机浏览器。
 - **不依赖 CMS**：不读 `.pages.yml`、不走 GitHub App，发布用本机 git 凭据；删掉 `.pages.yml` 后台照常工作。
 - **不是真删除**：误点最多进 `.trash/`（已 gitignore），回收站页签还能搬回来。
-- **front matter 回写不制造噪声**：字符串一律加引号，日期时间例外（`date: 2026-12-25T09:30:00+08:00` 保持裸值）；正文开头的空行按 `\r?\n` 一起吃掉，否则每次保存都会多一个空行。批量操作与正常保存走同一套回写逻辑，所以「只加了个标签」的提交里不会混进无关行。
+- **front matter 回写沿用原写法**：字符串照原文决定加不加引号，`["a", "b"]` 与「一行一个 `- a`」的块数组各按各的样子写回，`date` 不会被加引号，`---` 与正文之间的空行也不替人补或删。所以「只改了个标签」的提交里不会混进无关行，原样保存一遍 diff 是 0。新字段（比如原本没有的 `weight`）才会按默认格式插入。
 - **预览带草稿**：后台拉起的 `hugo server` 带 `--buildDrafts --buildFuture`，草稿立刻可见。
 - **预览地址不由后台瞎拼**：`previewUrl` 优先取 `hugo list all` 里 Hugo 自己算出的 permalink（缓存 5 秒），只有没构建过的新文件才按 urlize 近似拼。文件名里的空格、顿号、冒号都会被 Hugo 改写（`数学二 第一章 函数、极限与连续` → `/学习/数学/数学二-第一章-函数极限与连续/`）——这就是「有的文章点开找不到」的根因。
 - **层级看目录**：`categories` 只写顶层，子分区靠目录 + `_index.md`，不往 `categories` 里塞「数学」，避免 `/categories/` 出现重复层级。
@@ -86,6 +95,10 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 | `/api/batch` | POST | 批量：`draft` / `publish` / `addTag` / `removeTag` / `trash` |
 | `/api/tags` | GET | 标签与使用篇数 |
 | `/api/tags/rename` | POST | 全局改名/合并；`to` 为空即删除该标签 |
+| `/api/sections` | GET | 分区清单：目录、标题、weight、文章数 |
+| `/api/sections/update` | POST | 改分区标题 / 简介 / weight |
+| `/api/sections/rename` | POST | 改目录名（连带 `.pages.yml` 与顶层 `categories`） |
+| `/api/sections/delete` | POST | 删空分区（进回收站并摘掉 `.pages.yml` 配置） |
 | `/api/trash` | GET | 列回收站（`POST` 同名接口是「移入回收站」） |
 | `/api/trash/restore` | POST | 从回收站搬回原位置 |
 | `/api/file?path=` | GET | 读单篇（front matter 条目 + 正文） |

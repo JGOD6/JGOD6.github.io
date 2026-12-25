@@ -487,3 +487,52 @@ dialog::backdrop { background: rgba(10, 14, 20, .45); }
   font-size: 13px;
 }
 .tag-name-input:focus { outline: 2px solid var(--accent, #6aa9ff); outline-offset: -1px; }
+
+/* 分区管理：目录名 / 标题 / 权重 / 操作 一行放得下，窄屏就换行 */
+.section-table { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.section-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 8px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+  min-width: 0;
+}
+.section-row .sec-path {
+  flex: 0 1 190px;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.section-row .sec-title {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.section-row .sec-weight {
+  flex: 0 0 72px;
+  width: 72px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+.section-row .m { color: var(--muted); font-size: 12px; white-space: nowrap; }

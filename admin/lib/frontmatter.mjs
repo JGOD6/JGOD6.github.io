@@ -46,7 +46,8 @@ export function parse(raw) {
         j++;
       }
       if (arr.length) {
-        entries.push({ key, value: arr, type: "array" });
+        // style: block 记住「一行一个 - 」的写法，回写时别压成 ["a", "b"]
+        entries.push({ key, value: arr, type: "array", style: "block" });
         i = j - 1;
       } else {
         entries.push({ key, value: "", type: "empty" });
@@ -60,13 +61,14 @@ export function parse(raw) {
         .split(",")
         .map((s) => unquote(s.trim()))
         .filter((s) => s !== "");
-      entries.push({ key, value: items, type: "array" });
+      entries.push({ key, value: items, type: "array", style: "inline" });
     } else if (val === "true" || val === "false") {
       entries.push({ key, value: val === "true", type: "bool" });
     } else if (/^-?\d+(\.\d+)?$/.test(val)) {
       entries.push({ key, value: Number(val), type: "number" });
     } else {
-      entries.push({ key, value: unquote(val), type: "string" });
+      // quoted 记下原始写法：保存时照着来，别把裸值加引号、也别把引号删掉
+      entries.push({ key, value: unquote(val), type: "string", quoted: /^["']/.test(val) });
     }
   }
   return entries;
@@ -78,19 +80,36 @@ export function parse(raw) {
  */
 const PLAIN_DATETIME = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
-/** 条目回写为 YAML（字符串一律用 JSON 双引号转义，最稳；日期时间除外） */
+/** 裸写会不会被 YAML 读错：布尔/数字关键字、以特殊符号开头、含 ": " 或 " #"、首尾空白 */
+function plainSafe(s) {
+  if (!s) return false;
+  if (/^(true|false|null|yes|no|on|off|~)$/i.test(s)) return false;
+  if (/^[-+]?(\d[\d_]*)?(\.\d+)?$/.test(s)) return false;
+  if (/^[-?:,[\]{}#&*!|>'"%@`]/.test(s)) return false;
+  if (/^\s|\s$/.test(s)) return false;
+  if (/:\s|\s#/.test(s)) return false;
+  if (/[\n\r\t]/.test(s)) return false;
+  return true;
+}
+
+/** 条目回写为 YAML（默认加引号最稳，但沿用原文件的写法，避免无关行变 diff） */
 export function stringify(entries) {
   return entries
-    .map(({ key, value, type }) => {
+    .map(({ key, value, type, quoted, style }) => {
       if (type === "array") {
-        const items = (Array.isArray(value) ? value : [value]).map((v) => JSON.stringify(String(v)));
-        return `${key}: [${items.join(", ")}]`;
+        const arr = (Array.isArray(value) ? value : [value]).map((v) => String(v));
+        if (style === "block") {
+          // 原文件是一行一个「- 值」，就照着写，值能裸写就裸写
+          return [`${key}:`, ...arr.map((v) => `  - ${plainSafe(v) ? v : JSON.stringify(v)}`)].join("\n");
+        }
+        return `${key}: [${arr.map((v) => JSON.stringify(v)).join(", ")}]`;
       }
       if (type === "bool") return `${key}: ${value ? "true" : "false"}`;
       if (type === "number") return `${key}: ${value}`;
       if (type === "empty") return `${key}:`;
       const s = String(value ?? "");
       if (PLAIN_DATETIME.test(s)) return `${key}: ${s}`;
+      if (quoted === false && plainSafe(s)) return `${key}: ${s}`;
       return `${key}: ${JSON.stringify(s)}`;
     })
     .join("\n");
@@ -128,6 +147,6 @@ export function inferType(value) {
 }
 
 export function build(raw, body) {
-  // 只吃 \n 的话，CRLF 文件保存一次就会多出一个空行
-  return `---\n${raw}\n---\n\n${String(body ?? "").replace(/^[\r\n]+/, "")}`;
+  // 正文开头的空行原样保留：有人写 `---` 后空一行，有人紧跟正文，回写不能替人决定
+  return `---\n${raw}\n---\n${String(body ?? "")}`;
 }

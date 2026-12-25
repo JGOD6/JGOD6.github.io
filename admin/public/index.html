@@ -156,6 +156,7 @@
         <div class="tabs" id="sheetTabs">
           <button data-sheet="overview" class="tab active">概览</button>
           <button data-sheet="media" class="tab">图片库</button>
+          <button data-sheet="sections" class="tab">分区</button>
           <button data-sheet="tags" class="tab">标签</button>
           <button data-sheet="trash" class="tab">回收站</button>
           <button data-sheet="diff" class="tab">待发布改动</button>
@@ -187,6 +188,18 @@
           </div>
           <p class="hint">改名字输完按回车；清空后改名等于从所有文章里删掉这个标签，改成已有名字就是合并。</p>
           <div id="tagList" class="tag-table"></div>
+        </div>
+
+        <div id="sheetSections" class="sheet-view hidden">
+          <div class="media-head">
+            <button id="btnSectionNew" class="btn small">＋ 新建分区</button>
+            <button id="btnSectionRefresh" class="btn small">刷新</button>
+            <span id="sectionMeta" class="hint"></span>
+          </div>
+          <p class="hint">
+            改目录名会改变这些文章的网址；顶栏分区改名还会同步所有文章的 categories。weight 越小排越前，0 表示跟随默认。
+          </p>
+          <div id="sectionList" class="section-table"></div>
         </div>
 
         <div id="sheetTrash" class="sheet-view hidden">
