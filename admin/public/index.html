@@ -19,6 +19,7 @@
       </div>
       <div class="topbar-meta" id="gitMeta">读取中…</div>
       <div class="topbar-actions">
+        <button id="btnWorkbench" class="btn small" title="站点概览 / 图片库 / 待发布改动（Ctrl+K）">工作台</button>
         <button id="btnBuild" class="btn">构建 + 体检</button>
         <button id="btnPublish" class="btn primary">发布</button>
       </div>
@@ -31,6 +32,26 @@
           <button id="btnNew" class="btn small">新建</button>
           <button id="btnNewSection" class="btn small" title="新建分区或子分区">＋分区</button>
         </div>
+
+        <div class="list-filters">
+          <button class="chip tiny on" data-filter="all">全部</button>
+          <button class="chip tiny" data-filter="published">已发布</button>
+          <button class="chip tiny" data-filter="draft">草稿</button>
+          <select id="filterSection" title="按分区筛选">
+            <option value="">全部分区</option>
+          </select>
+        </div>
+
+        <div id="batchBar" class="batch-bar hidden">
+          <span id="batchCount">已选 0 篇</span>
+          <div class="batch-actions">
+            <button data-batch="publish" class="btn tiny">发布</button>
+            <button data-batch="draft" class="btn tiny">转草稿</button>
+            <button data-batch="addTag" class="btn tiny">＋标签</button>
+            <button data-batch="trash" class="btn tiny danger">删除</button>
+          </div>
+        </div>
+
         <div id="postList" class="post-list"></div>
       </aside>
 
@@ -129,6 +150,57 @@
         <iframe id="preview" title="预览"></iframe>
       </aside>
     </main>
+
+    <dialog id="workbench" class="sheet">
+      <div class="sheet-head">
+        <div class="tabs" id="sheetTabs">
+          <button data-sheet="overview" class="tab active">概览</button>
+          <button data-sheet="media" class="tab">图片库</button>
+          <button data-sheet="tags" class="tab">标签</button>
+          <button data-sheet="trash" class="tab">回收站</button>
+          <button data-sheet="diff" class="tab">待发布改动</button>
+        </div>
+        <div class="sheet-head-right">
+          <span id="sheetHint" class="hint"></span>
+          <button id="btnCloseSheet" class="btn tiny">关闭</button>
+        </div>
+      </div>
+
+      <div class="sheet-body">
+        <div id="sheetOverview" class="sheet-view"></div>
+
+        <div id="sheetMedia" class="sheet-view hidden">
+          <div class="media-head">
+            <input id="mediaSearch" type="search" placeholder="搜索文件名 / 目录" />
+            <button id="btnMediaUpload" class="btn small">上传图片</button>
+            <span id="mediaMeta" class="hint"></span>
+          </div>
+          <div id="mediaGrid" class="media-grid"></div>
+        </div>
+
+        <div id="sheetDiff" class="sheet-view hidden"></div>
+
+        <div id="sheetTags" class="sheet-view hidden">
+          <div class="media-head">
+            <input id="tagSearch" type="search" placeholder="搜索标签" />
+            <span id="tagMeta" class="hint"></span>
+          </div>
+          <p class="hint">改名字输完按回车；清空后改名等于从所有文章里删掉这个标签，改成已有名字就是合并。</p>
+          <div id="tagList" class="tag-table"></div>
+        </div>
+
+        <div id="sheetTrash" class="sheet-view hidden">
+          <div class="media-head">
+            <span id="trashMeta" class="hint"></span>
+            <button id="btnTrashRefresh" class="btn small">刷新</button>
+          </div>
+          <p class="hint">回收站只在本地，不进仓库。恢复会把文件搬回原来的位置。</p>
+          <div id="trashList" class="tag-table"></div>
+        </div>
+      </div>
+    </dialog>
+
+    <input id="mediaPicker" type="file" accept="image/*" multiple hidden />
 
     <input id="filePicker" type="file" accept="image/*" hidden />
 

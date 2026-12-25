@@ -36,13 +36,28 @@
 | 发布 | 「发布」 | `git add -A` → 提交（弹框填信息）→ `git push origin HEAD` |
 | 删除 | 「移入回收站」 | 移到 `.trash/<时间戳>/...`，不是真删 |
 | 分区页 / 功能页 | 列表里单独分组 | 自动切「整篇源码」模式，避免表单改坏 `layout` / `url` |
+| 挑文章 | 左栏「全部 / 已发布 / 草稿」+ 分区下拉；搜索框同时搜标题、路径、标签 | 只影响列表显示 |
+| 批量改 | 每项 hover 出勾选框，选中后底部出现批量条：发布 / 转草稿 / ＋标签 / 删标签 / 移入回收站 | 逐篇改写 front matter；单篇失败不影响其它篇 |
+
+## 工作台（Ctrl/Cmd + K）
+
+顶栏「工作台」按钮，五个页签，都是只读或明确点确认才动文件：
+
+| 页签 | 里面有什么 |
+| :--- | :--- |
+| 概览 | 已发布 / 草稿 / 总字数 / 标签数 / 图片数与体积 / `public` 体积 / 待提交文件数；最近编辑 8 条；待办四组（草稿没发、缺摘要、没标签、缺日期），点条目直接跳去改 |
+| 图片库 | `assets/images` + `static/images` 合并去重（同 URL 优先 `assets` 版本），搜索、上传、插入正文、复制 URL、删除（进回收站）。缩略图走后端读盘，不依赖 Hugo 有没有处理过 |
+| 标签 | 全局标签与使用篇数；改名就是全局替换，改成已有名字等于合并，清空等于从所有文章删掉；「看文章」把左栏按该标签过滤 |
+| 回收站 | `.trash/` 里的文件（含被删的图片），显示原路径、体积、时间；「恢复」搬回原位置，原位置有同名文件会拒绝 |
+| 待发布改动 | `git diff HEAD --numstat` 逐文件增删行，新文件标「新文件」；提交前先看一眼都动了什么 |
 
 ## 设计上的取舍
 
 - **零依赖**：只用 `node:http` / `node:fs`，不装 express、不打包，`node admin/server.mjs` 直接跑。
 - **只绑本机**：监听 `127.0.0.1` 并校验 `Host` 头，别的机器连不上；每次启动生成随机 token 注入页面，写操作都要带 `x-admin-token`。跨源网页读不到响应体（无 CORS 头），表单 POST 又缺 token，所以风险面只有本机浏览器。
 - **不依赖 CMS**：不读 `.pages.yml`、不走 GitHub App，发布用本机 git 凭据；删掉 `.pages.yml` 后台照常工作。
-- **不是真删除**：误点最多进 `.trash/`（已 gitignore）。
+- **不是真删除**：误点最多进 `.trash/`（已 gitignore），回收站页签还能搬回来。
+- **front matter 回写不制造噪声**：字符串一律加引号，日期时间例外（`date: 2026-12-25T09:30:00+08:00` 保持裸值）；正文开头的空行按 `\r?\n` 一起吃掉，否则每次保存都会多一个空行。批量操作与正常保存走同一套回写逻辑，所以「只加了个标签」的提交里不会混进无关行。
 - **预览带草稿**：后台拉起的 `hugo server` 带 `--buildDrafts --buildFuture`，草稿立刻可见。
 - **预览地址不由后台瞎拼**：`previewUrl` 优先取 `hugo list all` 里 Hugo 自己算出的 permalink（缓存 5 秒），只有没构建过的新文件才按 urlize 近似拼。文件名里的空格、顿号、冒号都会被 Hugo 改写（`数学二 第一章 函数、极限与连续` → `/学习/数学/数学二-第一章-函数极限与连续/`）——这就是「有的文章点开找不到」的根因。
 - **层级看目录**：`categories` 只写顶层，子分区靠目录 + `_index.md`，不往 `categories` 里塞「数学」，避免 `/categories/` 出现重复层级。
@@ -63,6 +78,16 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 | :--- | :--- | :--- |
 | `/api/ping` | GET | 心跳，给顶栏状态灯用（无鉴权） |
 | `/api/posts` | GET | 文章清单 + git 状态 + 预览端口 |
+| `/api/overview` | GET | 概览统计、最近编辑、待办 |
+| `/api/diff` | GET | 未提交改动的逐文件增删行 |
+| `/api/media` | GET | 图片清单（`assets` 与 `static` 合并去重） |
+| `/api/media/raw?path=` | GET | 直接读盘返回图片二进制，给缩略图用 |
+| `/api/media/delete` | POST | 图片进 `.trash/` |
+| `/api/batch` | POST | 批量：`draft` / `publish` / `addTag` / `removeTag` / `trash` |
+| `/api/tags` | GET | 标签与使用篇数 |
+| `/api/tags/rename` | POST | 全局改名/合并；`to` 为空即删除该标签 |
+| `/api/trash` | GET | 列回收站（`POST` 同名接口是「移入回收站」） |
+| `/api/trash/restore` | POST | 从回收站搬回原位置 |
 | `/api/file?path=` | GET | 读单篇（front matter 条目 + 正文） |
 | `/api/file` | POST | 有 `path` 改写、无 `path` 新建 |
 | `/api/file/raw` | POST | 整篇源码保存（分区页 / 功能页用） |

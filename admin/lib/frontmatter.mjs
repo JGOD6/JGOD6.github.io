@@ -72,7 +72,13 @@ export function parse(raw) {
   return entries;
 }
 
-/** 条目回写为 YAML（字符串一律用 JSON 双引号转义，最稳） */
+/**
+ * 日期时间不加引号：手写的 front matter 一直是 `date: 2026-12-25T09:30:00+08:00`，
+ * 统一加引号会让「只改了个标签」的提交里混进一行 date 变化。
+ */
+const PLAIN_DATETIME = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/** 条目回写为 YAML（字符串一律用 JSON 双引号转义，最稳；日期时间除外） */
 export function stringify(entries) {
   return entries
     .map(({ key, value, type }) => {
@@ -83,7 +89,9 @@ export function stringify(entries) {
       if (type === "bool") return `${key}: ${value ? "true" : "false"}`;
       if (type === "number") return `${key}: ${value}`;
       if (type === "empty") return `${key}:`;
-      return `${key}: ${JSON.stringify(String(value ?? ""))}`;
+      const s = String(value ?? "");
+      if (PLAIN_DATETIME.test(s)) return `${key}: ${s}`;
+      return `${key}: ${JSON.stringify(s)}`;
     })
     .join("\n");
 }
@@ -120,5 +128,6 @@ export function inferType(value) {
 }
 
 export function build(raw, body) {
-  return `---\n${raw}\n---\n\n${body.replace(/^\n+/, "")}`;
+  // 只吃 \n 的话，CRLF 文件保存一次就会多出一个空行
+  return `---\n${raw}\n---\n\n${String(body ?? "").replace(/^[\r\n]+/, "")}`;
 }

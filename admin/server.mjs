@@ -406,6 +406,357 @@ function gitStatus() {
   };
 }
 
+/** 发布前看一眼：相对 HEAD 的改动，按改动量排序。关掉 quotepath 才不会把中文文件名转义成 \345\255 */
+function gitDiff() {
+  const numstat = spawnSync("git", ["-c", "core.quotepath=false", "diff", "HEAD", "--numstat"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  const files = (numstat.stdout || "")
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [added, deleted, ...rest] = line.split("\t");
+      return { file: rest.join("\t"), added: Number(added) || 0, deleted: Number(deleted) || 0, untracked: false };
+    });
+
+  const status = gitStatus();
+  const tracked = new Set(files.map((f) => f.file));
+  for (const c of status.changes) {
+    if (c.code === "??" && !tracked.has(c.file)) files.push({ file: c.file, added: 0, deleted: 0, untracked: true });
+  }
+
+  files.sort((a, b) => b.added + b.deleted - (a.added + a.deleted));
+  return {
+    branch: status.branch,
+    ahead: status.ahead,
+    files,
+    totals: {
+      files: files.length,
+      added: files.reduce((s, f) => s + f.added, 0),
+      deleted: files.reduce((s, f) => s + f.deleted, 0),
+    },
+  };
+}
+
+/* ---------- 素材库（assets/images + static/images） ---------- */
+
+const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif"]);
+
+function mediaRoots() {
+  return [
+    { dir: path.join(ASSET_DIR, "images"), kind: "assets" },
+    { dir: path.join(STATIC_DIR, "images"), kind: "static" },
+  ].filter((r) => fs.existsSync(r.dir));
+}
+
+/**
+ * 图片清单。assets/images/x.png 和 static/images/x.png 对外的 URL 都是 /images/x.png，
+ * 前者会被 Hugo 处理成 WebP，所以同一个 URL 出现两次时保留 assets 的那份。
+ */
+function listMedia() {
+  const out = [];
+  const push = (root, dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        push(root, p);
+        continue;
+      }
+      if (!IMAGE_EXT.has(path.extname(e.name).toLowerCase())) continue;
+      const st = fs.statSync(p);
+      const relInside = toPosix(path.relative(root.dir, p));
+      out.push({
+        path: relToRoot(p),
+        url: `/images/${relInside}`,
+        name: e.name,
+        folder: path.posix.dirname(relInside) === "." ? "" : path.posix.dirname(relInside),
+        bytes: st.size,
+        mtime: st.mtimeMs,
+        kind: root.kind,
+      });
+    }
+  };
+  for (const root of mediaRoots()) push(root, root.dir);
+
+  const seen = new Map();
+  for (const m of out) {
+    const prev = seen.get(m.url);
+    if (!prev || m.kind === "assets") seen.set(m.url, m);
+  }
+  return [...seen.values()].sort((a, b) => b.mtime - a.mtime);
+}
+
+function safeMediaPath(rel) {
+  if (!rel || typeof rel !== "string") throw httpError(400, "缺少 path");
+  const abs = path.resolve(ROOT, rel);
+  const inside = mediaRoots().some((r) => abs.startsWith(r.dir + path.sep));
+  if (!inside) throw httpError(400, "只能访问 assets/images 或 static/images 下的文件");
+  if (!IMAGE_EXT.has(path.extname(abs).toLowerCase())) throw httpError(400, "只处理图片");
+  if (!fs.existsSync(abs)) throw httpError(404, `文件不存在：${rel}`);
+  return abs;
+}
+
+function dirSize(dir) {
+  if (!fs.existsSync(dir)) return 0;
+  let total = 0;
+  const stack = [dir];
+  while (stack.length) {
+    const d = stack.pop();
+    let entries = [];
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) stack.push(p);
+      else {
+        try {
+          total += fs.statSync(p).size;
+        } catch {}
+      }
+    }
+  }
+  return total;
+}
+
+const brief = (p) => ({ path: p.path, title: p.title, draft: p.draft });
+
+/** 后台首屏用的站点概览：够一眼看完，不做花活 */
+function overview() {
+  const posts = listPosts();
+  const articles = posts.filter((p) => p.kind === "article");
+  const drafts = articles.filter((p) => p.draft);
+  const media = listMedia();
+
+  return {
+    counts: {
+      articles: articles.length,
+      published: articles.length - drafts.length,
+      drafts: drafts.length,
+      sections: posts.filter((p) => p.kind === "section").length,
+      utility: posts.filter((p) => p.kind === "utility").length,
+      words: articles.reduce((s, p) => s + p.words, 0),
+      tags: new Set(articles.flatMap((p) => p.tags)).size,
+      media: media.length,
+      mediaBytes: media.reduce((s, m) => s + m.bytes, 0),
+      publicBytes: dirSize(path.join(ROOT, "public")),
+    },
+    todo: {
+      drafts: drafts.map(brief),
+      noSummary: articles.filter((p) => !String(p.summary || "").trim()).map(brief),
+      noTags: articles.filter((p) => !p.tags.length).map(brief),
+      noDate: articles.filter((p) => !p.date).map(brief),
+    },
+    recent: [...posts]
+      .sort((a, b) => b.mtime - a.mtime)
+      .slice(0, 8)
+      .map((p) => ({ path: p.path, title: p.title, mtime: p.mtime, draft: p.draft, kind: p.kind, words: p.words })),
+    git: gitStatus(),
+    hugoPort: HUGO_PORT,
+  };
+}
+
+/* ---------- 批量改动 ---------- */
+
+function nowWithOffset() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const local = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(
+    now.getMinutes()
+  )}:${pad(now.getSeconds())}`;
+  const offset = -now.getTimezoneOffset();
+  const sign = offset >= 0 ? "+" : "-";
+  const abs = Math.abs(offset);
+  return `${local}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
+/** 逐篇套用同一个改动；单篇失败不影响其它篇，最后一起返回结果 */
+async function batchEdit({ paths, action, value }) {
+  if (!Array.isArray(paths) || !paths.length) throw httpError(400, "没有选中文件");
+  const tag = String(value || "").trim();
+  if ((action === "addTag" || action === "removeTag") && !tag) throw httpError(400, "缺少标签");
+
+  const results = [];
+  for (const rel of paths) {
+    try {
+      const abs = safeContentPath(rel, { mustExist: true });
+
+      if (action === "trash") {
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        const dest = path.join(TRASH, stamp, path.relative(CONTENT, abs));
+        await fsp.mkdir(path.dirname(dest), { recursive: true });
+        await fsp.rename(abs, dest);
+        results.push({ path: rel, ok: true });
+        continue;
+      }
+
+      const page = readPage(abs);
+      if (page.kind !== "article") {
+        results.push({ path: rel, ok: false, reason: "只对文章生效" });
+        continue;
+      }
+
+      const entries = JSON.parse(JSON.stringify(page.entries));
+      const setKey = (key, v, type) => {
+        const i = entries.findIndex((e) => e.key === key);
+        if (i >= 0) entries[i] = { key, value: v, type };
+        else entries.push({ key, value: v, type });
+      };
+
+      if (action === "draft") {
+        setKey("draft", true, "bool");
+      } else if (action === "publish") {
+        setKey("draft", false, "bool");
+        // 日期是空的或写在未来时，Hugo 不会把它当已发布文章，顺手改成现在
+        const date = String(fm.get(entries, "date", "") || "");
+        if (!date || new Date(date).getTime() > Date.now()) setKey("date", nowWithOffset(), "string");
+      } else if (action === "addTag") {
+        const tags = Array.isArray(fm.get(entries, "tags")) ? fm.get(entries, "tags") : [];
+        if (!tags.includes(tag)) setKey("tags", [...tags, tag], "array");
+      } else if (action === "removeTag") {
+        const tags = Array.isArray(fm.get(entries, "tags")) ? fm.get(entries, "tags") : [];
+        const next = tags.filter((t) => t !== tag);
+        if (next.length) setKey("tags", next, "array");
+        else {
+          const i = entries.findIndex((e) => e.key === "tags");
+          if (i >= 0) entries.splice(i, 1);
+        }
+      } else {
+        throw httpError(400, `未知批量操作：${action}`);
+      }
+
+      await fsp.writeFile(abs, fm.build(fm.stringify(entries), page.body), "utf8");
+      results.push({ path: rel, ok: true });
+    } catch (e) {
+      results.push({ path: rel, ok: false, reason: e.message || String(e) });
+    }
+  }
+
+  return { ok: results.every((r) => r.ok), results };
+}
+
+
+/* ---------- 回收站 ---------- */
+
+/** .trash/<时间戳>/<原相对路径>，只列不删；恢复靠 rename 搬回原位 */
+function listTrash() {
+  if (!fs.existsSync(TRASH)) return [];
+  const out = [];
+  const walkAll = (dir, acc = []) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkAll(p, acc);
+      else if (entry.isFile()) acc.push(p);
+    }
+    return acc;
+  };
+  for (const stampDir of fs.readdirSync(TRASH, { withFileTypes: true })) {
+    if (!stampDir.isDirectory()) continue;
+    const base = path.join(TRASH, stampDir.name);
+    for (const file of walkAll(base)) {
+      const rel = toPosix(path.relative(base, file));
+      out.push({
+        path: relToRoot(file),
+        stamp: stampDir.name,
+        original: rel,
+        name: path.basename(file),
+        bytes: (() => {
+          try {
+            return fs.statSync(file).size;
+          } catch {
+            return 0;
+          }
+        })(),
+        mtime: (() => {
+          try {
+            return fs.statSync(file).mtimeMs;
+          } catch {
+            return 0;
+          }
+        })(),
+      });
+    }
+  }
+  return out.sort((a, b) => b.mtime - a.mtime);
+}
+
+async function restoreTrash(rel) {
+  if (!rel || typeof rel !== "string") throw httpError(400, "缺少 path");
+  const abs = path.resolve(ROOT, rel);
+  if (!abs.startsWith(TRASH + path.sep)) throw httpError(400, "只能恢复回收站里的文件");
+  if (!fs.existsSync(abs)) throw httpError(404, `回收站里没有这个文件：${rel}`);
+
+  const inside = path.relative(TRASH, abs); // <stamp>/<原相对路径>
+  const stamp = inside.split(path.sep)[0];
+  const original = inside.slice(stamp.length + 1);
+  if (!original) throw httpError(400, "无法判断原路径");
+
+  const dest = path.join(ROOT, original);
+  if (fs.existsSync(dest)) throw httpError(409, `原位置已经有同名文件：${original}`);
+
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  await fsp.rename(abs, dest);
+
+  // 空的 stamp 目录顺手清掉，别在回收站里堆一串空壳
+  try {
+    const left = fs.readdirSync(path.dirname(abs));
+    if (!left.length) fs.rmdirSync(path.dirname(abs));
+  } catch {}
+  return { ok: true, restoredTo: toPosix(original) };
+}
+
+/* ---------- 标签管理 ---------- */
+
+function tagStats() {
+  const counts = new Map();
+  for (const p of listPosts()) {
+    if (p.kind !== "article") continue;
+    for (const t of p.tags || []) counts.set(t, (counts.get(t) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh"));
+}
+
+/** 全局重命名/合并标签；to 为空即从所有文章里删掉这个标签 */
+async function renameTag({ from, to }) {
+  const src = String(from || "").trim();
+  const dst = String(to || "").trim();
+  if (!src) throw httpError(400, "缺少原标签");
+  if (/[\[\],]/.test(dst)) throw httpError(400, "新标签不能包含方括号或逗号");
+
+  const touched = [];
+  for (const p of listPosts()) {
+    if (p.kind !== "article") continue;
+    const tags = p.tags || [];
+    if (!tags.includes(src)) continue;
+
+    const abs = safeContentPath(p.path, { mustExist: true });
+    const page = readPage(abs);
+    const entries = JSON.parse(JSON.stringify(page.entries));
+    const next = [];
+    for (const t of tags) {
+      if (t !== src) {
+        if (!next.includes(t)) next.push(t);
+      } else if (dst && !next.includes(dst)) {
+        next.push(dst);
+      }
+    }
+    const i = entries.findIndex((e) => e.key === "tags");
+    if (i >= 0) {
+      if (next.length) entries[i] = { key: "tags", value: next, type: "array" };
+      else entries.splice(i, 1);
+    }
+    await fsp.writeFile(abs, fm.build(fm.stringify(entries), page.body), "utf8");
+    touched.push(p.path);
+  }
+  return { ok: true, changed: touched.length, paths: touched };
+}
+
 /* ---------- hugo server（预览） ---------- */
 
 let hugoProc = null;
@@ -454,6 +805,10 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8",
 };
@@ -490,6 +845,41 @@ async function handleApi(req, res, url) {
 
   if (req.method === "GET" && route === "/api/posts") {
     return json(res, 200, { posts: listPosts(), git: gitStatus(), hugoPort: HUGO_PORT });
+  }
+
+  if (req.method === "GET" && route === "/api/overview") {
+    return json(res, 200, overview());
+  }
+
+  if (req.method === "GET" && route === "/api/diff") {
+    return json(res, 200, gitDiff());
+  }
+
+  if (req.method === "GET" && route === "/api/media") {
+    const items = listMedia();
+    return json(res, 200, { items, totalBytes: items.reduce((s, m) => s + m.bytes, 0) });
+  }
+
+  if (req.method === "GET" && route === "/api/tags") {
+    return json(res, 200, { tags: tagStats() });
+  }
+
+  // 注意：POST /api/trash 是「移入回收站」，这里的 GET 是列回收站
+  if (req.method === "GET" && route === "/api/trash") {
+    const items = listTrash();
+    return json(res, 200, { items, totalBytes: items.reduce((s, m) => s + m.bytes, 0) });
+  }
+
+  // 图片库的缩略图直接走后端读盘：不依赖 Hugo 是否已经把这张图处理进 public/
+  if (req.method === "GET" && route === "/api/media/raw") {
+    const abs = safeMediaPath(url.searchParams.get("path"));
+    const buf = await fsp.readFile(abs);
+    res.writeHead(200, {
+      "content-type": MIME[path.extname(abs).toLowerCase()] || "application/octet-stream",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    });
+    return res.end(buf);
   }
 
   if (req.method === "GET" && route === "/api/file") {
@@ -554,6 +944,27 @@ async function handleApi(req, res, url) {
       const abs = safeContentPath(body.path, { mustExist: true });
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       const dest = path.join(TRASH, stamp, path.relative(CONTENT, abs));
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.rename(abs, dest);
+      return json(res, 200, { ok: true, trashedTo: relToRoot(dest) });
+    }
+
+    if (route === "/api/trash/restore") {
+      return json(res, 200, await restoreTrash(body.path));
+    }
+
+    if (route === "/api/tags/rename") {
+      return json(res, 200, await renameTag(body));
+    }
+
+    if (route === "/api/batch") {
+      return json(res, 200, await batchEdit(body));
+    }
+
+    if (route === "/api/media/delete") {
+      const abs = safeMediaPath(body.path);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const dest = path.join(TRASH, stamp, path.relative(ROOT, abs));
       await fsp.mkdir(path.dirname(dest), { recursive: true });
       await fsp.rename(abs, dest);
       return json(res, 200, { ok: true, trashedTo: relToRoot(dest) });

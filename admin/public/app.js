@@ -49,6 +49,31 @@ const el = {
   secSummary: $("secSummary"),
   secPages: $("secPages"),
   btnCreateSection: $("btnCreateSection"),
+  btnWorkbench: $("btnWorkbench"),
+  workbench: $("workbench"),
+  sheetTabs: $("sheetTabs"),
+  sheetHint: $("sheetHint"),
+  btnCloseSheet: $("btnCloseSheet"),
+  sheetOverview: $("sheetOverview"),
+  sheetMedia: $("sheetMedia"),
+  sheetDiff: $("sheetDiff"),
+  sheetTags: $("sheetTags"),
+  sheetTrash: $("sheetTrash"),
+  tagSearch: $("tagSearch"),
+  tagList: $("tagList"),
+  tagMeta: $("tagMeta"),
+  trashList: $("trashList"),
+  trashMeta: $("trashMeta"),
+  btnTrashRefresh: $("btnTrashRefresh"),
+  mediaSearch: $("mediaSearch"),
+  mediaGrid: $("mediaGrid"),
+  mediaMeta: $("mediaMeta"),
+  btnMediaUpload: $("btnMediaUpload"),
+  mediaPicker: $("mediaPicker"),
+  filterSection: $("filterSection"),
+  batchBar: $("batchBar"),
+  batchCount: $("batchCount"),
+  listFilters: document.querySelector(".list-filters"),
 };
 
 const state = {
@@ -59,6 +84,15 @@ const state = {
   git: null,
   dirty: false,
   mode: "article", // article | source
+  filter: "all", // all | published | draft
+  filterSection: "",
+  selected: new Set(), // 批量操作勾选的 path
+  sheet: "overview",
+  media: [],
+  mediaQuery: "",
+  tags: [],
+  tagQuery: "",
+  trash: [],
 };
 
 /* ---------------- 请求 ---------------- */
@@ -116,8 +150,15 @@ async function loadPosts({ keepSelection = true } = {}) {
   state.hugoPort = data.hugoPort || state.hugoPort;
   state.git = data.git;
   state.sections = sectionsFromPosts(data.posts);
+
+  // 选中的文件可能已经被删掉，剔掉不存在的，否则批量操作会到处报错
+  const alive = new Set(state.posts.map((p) => p.path));
+  for (const p of [...state.selected]) if (!alive.has(p)) state.selected.delete(p);
+
   renderGitMeta();
+  renderSectionFilter();
   renderList();
+  renderBatchBar();
   if (!keepSelection && state.current) {
     const still = state.posts.find((p) => p.path === state.current.path);
     if (!still) clearEditor();
@@ -126,6 +167,20 @@ async function loadPosts({ keepSelection = true } = {}) {
 
 function renderList() {
   const q = el.search.value.trim().toLowerCase();
+
+  const hit = (p) => {
+    if (q) {
+      const hay = `${p.title} ${p.path} ${p.tags.join(",")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (p.kind === "article") {
+      if (state.filter === "draft" && !p.draft) return false;
+      if (state.filter === "published" && p.draft) return false;
+      if (state.filterSection && p.section !== state.filterSection) return false;
+    }
+    return true;
+  };
+
   const groups = [
     { key: "article", label: `文章 ${state.posts.filter((p) => p.kind === "article").length}` },
     { key: "section", label: "分区页" },
@@ -134,15 +189,7 @@ function renderList() {
 
   el.postList.innerHTML = "";
   for (const g of groups) {
-    const items = state.posts.filter((p) => {
-      if (p.kind !== g.key) return false;
-      if (!q) return true;
-      return (
-        p.title.toLowerCase().includes(q) ||
-        p.path.toLowerCase().includes(q) ||
-        p.tags.join(",").toLowerCase().includes(q)
-      );
-    });
+    const items = state.posts.filter((p) => p.kind === g.key && hit(p));
     if (!items.length) continue;
 
     const title = document.createElement("div");
@@ -158,10 +205,89 @@ function renderList() {
         <div class="m">${escapeHtml(p.date ? p.date.slice(0, 10) : "无日期")} · ${p.words} 字${
         trailText(p) ? " · " + escapeHtml(trailText(p)) : ""
       }</div>`;
-      row.addEventListener("click", () => openPost(p.path));
+
+      if (p.kind === "article") {
+        const pick = document.createElement("label");
+        pick.className = "pick";
+        pick.title = "选中以便批量操作";
+        pick.innerHTML = `<input type="checkbox"${state.selected.has(p.path) ? " checked" : ""}>`;
+        pick.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) state.selected.add(p.path);
+          else state.selected.delete(p.path);
+          renderBatchBar();
+        });
+        row.appendChild(pick);
+      }
+
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".pick")) return;
+        openPost(p.path);
+      });
       el.postList.appendChild(row);
     }
   }
+}
+
+function renderBatchBar() {
+  const n = state.selected.size;
+  el.batchBar.classList.toggle("hidden", n === 0);
+  el.batchCount.textContent = `已选 ${n} 篇`;
+}
+
+function renderSectionFilter() {
+  const cur = state.filterSection;
+  el.filterSection.innerHTML =
+    `<option value="">全部分区</option>` +
+    state.sections
+      .map((s) => {
+        const indent = s.depth > 1 ? "　".repeat(s.depth - 1) + "› " : "";
+        return `<option value="${escapeHtml(s.path)}">${escapeHtml(indent + s.title)}</option>`;
+      })
+      .join("");
+  el.filterSection.value = cur;
+}
+
+async function runBatch(action) {
+  const paths = [...state.selected];
+  if (!paths.length) return;
+
+  let value = "";
+  if (action === "addTag") {
+    value = (prompt("给选中的文章加上标签（已有的不重复）", "") || "").trim();
+    if (!value) return;
+  }
+  if (action === "trash" && !confirm(`把选中的 ${paths.length} 篇移入 .trash/ ？\n（不是彻底删除，还能手动捞回来）`)) return;
+  if (action === "publish" && !confirm(`把选中的 ${paths.length} 篇标记为已发布？\n日期为空或写在未来的会改成现在。`)) return;
+
+  try {
+    const data = await api("/api/batch", { method: "POST", body: { paths, action, value } });
+    const bad = data.results.filter((r) => !r.ok);
+    const good = data.results.length - bad.length;
+    toast(bad.length ? `完成 ${good} 篇，${bad.length} 篇失败：${bad[0].reason}` : `已处理 ${good} 篇`, bad.length ? "error" : "ok");
+
+    state.selected.clear();
+    renderBatchBar();
+    await loadPosts({ keepSelection: false });
+
+    // 当前打开的文章被批量改过，表单里是旧值，直接重载
+    if (state.current && paths.includes(state.current.path)) {
+      const still = state.posts.find((p) => p.path === state.current.path);
+      if (!still) clearEditor();
+      else await openPostAfterBatch(state.current.path);
+    }
+  } catch (e) {
+    toast(`批量操作失败：${e.message}`, "error");
+  }
+}
+
+/** 批量改完重载当前文章：绕开「有未保存改动」的确认框，因为这次改动是用户自己发起的 */
+async function openPostAfterBatch(path) {
+  const data = await api(`/api/file?path=${encodeURIComponent(path)}`);
+  state.current = data;
+  state.dirty = false;
+  updateDirty();
+  fillEditor(data);
+  renderList();
 }
 
 function escapeHtml(s) {
@@ -507,6 +633,290 @@ async function publish() {
   }
 }
 
+/* ---------------- 工作台：概览 / 图片库 / 待发布改动 ---------------- */
+
+const fmtSize = (b) =>
+  b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+
+const fmtWhen = (ms) => {
+  const diff = Date.now() - ms;
+  if (diff < 3600e3) return `${Math.max(1, Math.round(diff / 60e3))} 分钟前`;
+  if (diff < 86400e3) return `${Math.round(diff / 3600e3)} 小时前`;
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+function openWorkbench(tab = "overview") {
+  if (!el.workbench.open) el.workbench.showModal();
+  switchSheet(tab);
+}
+
+function switchSheet(tab) {
+  state.sheet = tab;
+  for (const b of el.sheetTabs.querySelectorAll(".tab")) b.classList.toggle("active", b.dataset.sheet === tab);
+  el.sheetOverview.classList.toggle("hidden", tab !== "overview");
+  el.sheetMedia.classList.toggle("hidden", tab !== "media");
+  el.sheetDiff.classList.toggle("hidden", tab !== "diff");
+  el.sheetTags.classList.toggle("hidden", tab !== "tags");
+  el.sheetTrash.classList.toggle("hidden", tab !== "trash");
+  el.sheetHint.textContent = "";
+  if (tab === "overview") loadOverview();
+  if (tab === "media") loadMedia();
+  if (tab === "diff") loadDiff();
+  if (tab === "tags") loadTags();
+  if (tab === "trash") loadTrash();
+}
+
+/* ---------------- 标签管理 ---------------- */
+
+async function loadTags() {
+  el.tagList.innerHTML = `<p class="hint">读取中…</p>`;
+  try {
+    const d = await api("/api/tags");
+    state.tags = d.tags;
+    renderTags();
+  } catch (e) {
+    el.tagList.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+  }
+}
+
+function renderTags() {
+  const q = state.tagQuery.toLowerCase();
+  const items = state.tags.filter((t) => !q || t.name.toLowerCase().includes(q));
+  el.tagMeta.textContent = `${items.length} / ${state.tags.length} 个标签`;
+
+  if (!items.length) {
+    el.tagList.innerHTML = `<p class="hint">没有匹配的标签。</p>`;
+    return;
+  }
+
+  el.tagList.innerHTML = items
+    .map(
+      (t) => `<div class="tag-row" data-from="${escapeHtml(t.name)}">
+        <input class="tag-name-input" value="${escapeHtml(t.name)}" spellcheck="false" />
+        <span class="m">${t.count} 篇</span>
+        <button class="btn tiny" data-act="rename" title="按输入框里的名字改名，空的就删除">改名</button>
+        <button class="btn tiny" data-act="filter" title="在左栏按这个标签过滤">看文章</button>
+      </div>`
+    )
+    .join("");
+}
+
+async function applyTagRename(row) {
+  const from = row.dataset.from;
+  const to = row.querySelector(".tag-name-input").value.trim();
+  if (to === from) return;
+  if (to && /[\[\],]/.test(to)) {
+    toast("新标签不能包含方括号或逗号", "err");
+    return;
+  }
+  const msg = to ? `把「${from}」改成「${to}」？` : `从所有文章里删掉标签「${from}」？`;
+  if (!confirm(msg)) return;
+
+  try {
+    const r = await api("/api/tags/rename", { method: "POST", body: { from, to } });
+    toast(`已更新 ${r.changed} 篇文章`);
+    await loadPosts();
+    await loadTags();
+  } catch (e) {
+    toast(`失败：${e.message}`, "err");
+  }
+}
+
+/* ---------------- 回收站 ---------------- */
+
+async function loadTrash() {
+  el.trashList.innerHTML = `<p class="hint">读取中…</p>`;
+  try {
+    const d = await api("/api/trash");
+    state.trash = d.items;
+    el.trashMeta.textContent = `${d.items.length} 个文件 · 共 ${fmtSize(d.totalBytes || 0)}`;
+    if (!d.items.length) {
+      el.trashList.innerHTML = `<p class="hint">回收站是空的。</p>`;
+      return;
+    }
+    el.trashList.innerHTML = d.items
+      .map(
+        (f) => `<div class="tag-row" data-path="${escapeHtml(f.path)}">
+          <span class="t">${escapeHtml(f.original)}</span>
+          <span class="m">${fmtSize(f.bytes)} · ${fmtWhen(f.mtime)}</span>
+          <button class="btn tiny" data-act="restore">恢复</button>
+        </div>`
+      )
+      .join("");
+  } catch (e) {
+    el.trashList.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+  }
+}
+
+async function restoreTrashItem(row) {
+  const p = row.dataset.path;
+  try {
+    const r = await api("/api/trash/restore", { method: "POST", body: { path: p } });
+    toast(`已恢复到 ${r.restoredTo}`);
+    await loadTrash();
+    await loadPosts();
+  } catch (e) {
+    toast(`恢复失败：${e.message}`, "err");
+  }
+}
+
+function closeWorkbenchAndOpen(path) {
+  el.workbench.close();
+  openPost(path);
+}
+
+async function loadOverview() {
+  el.sheetOverview.innerHTML = `<p class="hint">读取中…</p>`;
+  let d;
+  try {
+    d = await api("/api/overview");
+  } catch (e) {
+    el.sheetOverview.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+    return;
+  }
+
+  const c = d.counts;
+  const stat = (v, label) => `<div class="stat"><b>${v}</b><span>${label}</span></div>`;
+  const row = (p) =>
+    `<div class="simple-row" data-open="${escapeHtml(p.path)}"><span class="t">${escapeHtml(p.title)}${
+      p.draft ? ' <span class="badge draft">草稿</span>' : ""
+    }</span></div>`;
+  const todoGroup = (label, arr) =>
+    arr.length
+      ? `<div class="simple-row" style="cursor:default"><span class="t">${label}</span><span class="m">${arr.length} 篇</span></div>` +
+        arr.slice(0, 5).map(row).join("")
+      : `<div class="simple-row" style="cursor:default"><span class="t">${label}</span><span class="m">齐了</span></div>`;
+
+  el.sheetOverview.innerHTML = `
+    <div class="stat-grid">
+      ${stat(c.published, "已发布")}
+      ${stat(c.drafts, "草稿")}
+      ${stat(c.words, "总字数")}
+      ${stat(c.tags, "标签")}
+      ${stat(c.media, "图片")}
+      ${stat(fmtSize(c.mediaBytes), "图片体积")}
+      ${stat(fmtSize(c.publicBytes), "public 体积")}
+      ${stat(d.git.changes.length, "待提交文件")}
+    </div>
+    <div class="sheet-cols">
+      <section class="sheet-section">
+        <h4>最近编辑</h4>
+        <div class="simple-list">
+          ${d.recent
+            .map(
+              (p) => `<div class="simple-row" data-open="${escapeHtml(p.path)}">
+                <span class="t">${escapeHtml(p.title)}${p.draft ? ' <span class="badge draft">草稿</span>' : ""}</span>
+                <span class="m">${fmtWhen(p.mtime)}</span>
+              </div>`
+            )
+            .join("")}
+        </div>
+      </section>
+      <section class="sheet-section">
+        <h4>待办</h4>
+        <div class="simple-list">
+          ${todoGroup("草稿还没发", d.todo.drafts)}
+          ${todoGroup("缺摘要", d.todo.noSummary)}
+          ${todoGroup("没有标签", d.todo.noTags)}
+          ${todoGroup("缺日期", d.todo.noDate)}
+        </div>
+      </section>
+    </div>`;
+
+  el.sheetHint.textContent = `${d.git.branch}${d.git.ahead ? ` · 领先远端 ${d.git.ahead}` : ""} · 预览端口 ${d.hugoPort}`;
+}
+
+async function loadMedia() {
+  try {
+    const d = await api("/api/media");
+    state.media = d.items;
+    state.mediaTotal = d.totalBytes;
+    renderMedia();
+  } catch (e) {
+    el.mediaGrid.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+  }
+}
+
+function renderMedia() {
+  const q = state.mediaQuery.toLowerCase();
+  const items = state.media.filter(
+    (m) => !q || m.name.toLowerCase().includes(q) || m.folder.toLowerCase().includes(q)
+  );
+  el.mediaMeta.textContent = `${items.length} / ${state.media.length} 张 · 共 ${fmtSize(state.mediaTotal || 0)}`;
+
+  if (!items.length) {
+    el.mediaGrid.innerHTML = `<p class="hint">没有匹配的图片。</p>`;
+    return;
+  }
+
+  el.mediaGrid.innerHTML = items
+    .map(
+      (m) => `<div class="media-card" data-path="${escapeHtml(m.path)}" data-url="${escapeHtml(m.url)}" data-name="${escapeHtml(
+        m.name
+      )}">
+        <div class="thumb"><img src="/api/media/raw?path=${encodeURIComponent(m.path)}" loading="lazy" alt=""></div>
+        <div class="meta" title="${escapeHtml(m.path)}">${escapeHtml(m.name)} · ${fmtSize(m.bytes)}</div>
+        <div class="acts">
+          <button class="btn tiny" data-act="insert">插入</button>
+          <button class="btn tiny" data-act="copy">复制</button>
+          <button class="btn tiny danger" data-act="del">删除</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+async function loadDiff() {
+  el.sheetDiff.innerHTML = `<p class="hint">读取中…</p>`;
+  let d;
+  try {
+    d = await api("/api/diff");
+  } catch (e) {
+    el.sheetDiff.innerHTML = `<p class="hint">读取失败：${escapeHtml(e.message)}</p>`;
+    return;
+  }
+
+  if (!d.files.length) {
+    el.sheetDiff.innerHTML = `<p class="hint">工作区干净，没有待发布的改动。</p>`;
+    el.sheetHint.textContent = d.branch;
+    return;
+  }
+
+  el.sheetDiff.innerHTML = `
+    <div class="diff-total">
+      <span><b>${d.totals.files}</b> 个文件</span>
+      <span class="add">+${d.totals.added}</span>
+      <span class="del">-${d.totals.deleted}</span>
+      <span class="hint">${escapeHtml(d.branch)}${d.ahead ? ` · 领先远端 ${d.ahead}` : ""}</span>
+    </div>
+    <div class="diff-list">
+      ${d.files
+        .map(
+          (f) => `<div class="diff-row">
+            <span class="f" title="${escapeHtml(f.file)}">${escapeHtml(f.file)}</span>
+            ${
+              f.untracked
+                ? `<span class="new">新文件</span>`
+                : `<span class="add">+${f.added}</span><span class="del">-${f.deleted}</span>`
+            }
+          </div>`
+        )
+        .join("")}
+    </div>`;
+
+  el.sheetHint.textContent = "推送前扫一眼，别把测试文件带上去";
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
 /* ---------------- Markdown 工具 ---------------- */
 
 function insertAtCursor(textarea, before, after = "", placeholder = "") {
@@ -606,6 +1016,144 @@ el.btnPreview.addEventListener("click", reloadPreview);
 el.btnReloadPreview.addEventListener("click", reloadPreview);
 el.btnCloseConsole.addEventListener("click", () => el.console.classList.add("hidden"));
 
+/* 工作台 */
+el.btnWorkbench.addEventListener("click", () => openWorkbench());
+
+el.sheetTabs.addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (btn) switchSheet(btn.dataset.sheet);
+});
+
+el.btnCloseSheet.addEventListener("click", () => el.workbench.close());
+
+el.workbench.addEventListener("click", (e) => {
+  if (e.target === el.workbench) el.workbench.close();
+});
+
+el.sheetOverview.addEventListener("click", (e) => {
+  const row = e.target.closest("[data-open]");
+  if (row) closeWorkbenchAndOpen(row.dataset.open);
+});
+
+el.mediaSearch.addEventListener("input", () => {
+  state.mediaQuery = el.mediaSearch.value.trim();
+  renderMedia();
+});
+
+/* 标签管理 */
+el.tagSearch.addEventListener("input", () => {
+  state.tagQuery = el.tagSearch.value.trim();
+  renderTags();
+});
+
+el.tagList.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const row = e.target.closest(".tag-row");
+  if (row) applyTagRename(row);
+});
+
+el.tagList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const row = btn.closest(".tag-row");
+  if (btn.dataset.act === "rename") return applyTagRename(row);
+  if (btn.dataset.act === "filter") {
+    el.search.value = row.dataset.from;
+    el.workbench.close();
+    renderList();
+    toast(`显示带「${row.dataset.from}」的文章`);
+  }
+});
+
+/* 回收站 */
+el.trashList.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const row = btn.closest(".tag-row");
+  if (btn.dataset.act === "restore") {
+    if (confirm(`恢复到原位置？\n${row.querySelector(".t").textContent}`)) restoreTrashItem(row);
+  }
+});
+
+el.btnTrashRefresh.addEventListener("click", () => loadTrash());
+
+el.mediaGrid.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const card = btn.closest(".media-card");
+  const mpath = card.dataset.path;
+  const url = card.dataset.url;
+  const name = card.dataset.name;
+
+  if (btn.dataset.act === "insert") {
+    if (!state.current) return toast("先打开一篇文章再插入", "error");
+    const alt = name.replace(/\.[^.]+$/, "");
+    if (state.mode === "source") insertAtCursor(el.fRaw, `![${alt}](`, ")\n", url);
+    else insertAtCursor(el.fBody, `\n![${alt}](`, ")\n", url);
+    toast(`已插入 ${url}`);
+    return;
+  }
+
+  if (btn.dataset.act === "copy") {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(`已复制 ${url}`);
+    } catch {
+      toast(url);
+    }
+    return;
+  }
+
+  if (btn.dataset.act === "del") {
+    if (!confirm(`把 ${mpath} 移入 .trash/ ？\n（文章里如果还在引用它，构建后就是死链）`)) return;
+    try {
+      await api("/api/media/delete", { method: "POST", body: { path: mpath } });
+      toast("已移入回收站");
+      loadMedia();
+    } catch (err) {
+      toast(`删除失败：${err.message}`, "error");
+    }
+  }
+});
+
+el.btnMediaUpload.addEventListener("click", () => el.mediaPicker.click());
+
+el.mediaPicker.addEventListener("change", async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  let ok = 0;
+  for (const f of files) {
+    try {
+      await api("/api/upload", { method: "POST", body: { filename: f.name, dataUrl: await fileToDataUrl(f) } });
+      ok++;
+    } catch (err) {
+      toast(`上传 ${f.name} 失败：${err.message}`, "error");
+    }
+  }
+  toast(`已上传 ${ok} / ${files.length} 张`);
+  await loadMedia();
+});
+
+/* 列表筛选与批量操作 */
+el.listFilters.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-filter]");
+  if (!chip) return;
+  state.filter = chip.dataset.filter;
+  for (const c of el.listFilters.querySelectorAll("[data-filter]")) c.classList.toggle("on", c === chip);
+  renderList();
+});
+
+el.filterSection.addEventListener("change", () => {
+  state.filterSection = el.filterSection.value;
+  renderList();
+});
+
+el.batchBar.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-batch]");
+  if (btn) runBatch(btn.dataset.batch);
+});
+
 el.tabs.addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
   if (btn) setMode(btn.dataset.tab);
@@ -637,10 +1185,15 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     save();
   }
+  if (meta && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    openWorkbench(state.sheet || "overview");
+  }
   if (meta && e.key === "Enter") {
     e.preventDefault();
     build();
   }
+  if (e.key === "Escape" && el.workbench.open) el.workbench.close();
 });
 
 window.addEventListener("beforeunload", (e) => {
