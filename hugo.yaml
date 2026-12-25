@@ -82,7 +82,9 @@ outputs:
     - JSON          # 站内搜索的索引
 
 params:
-  math: true   # 全局启用数学公式渲染
+  # 数学公式默认按页按需加载：正文里出现 $$ / \[ / \( 或 front matter 写 math: true 才注入 MathJax。
+  # 想退回「全站无脑加载」把这里改成 true。
+  math: false
   label:
     text: "湫境剑"
     icon: "images/brand/logo-512.png"   # 放在 assets/ 下，构建时会按高度缩放

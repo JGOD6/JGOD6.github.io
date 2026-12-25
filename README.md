@@ -49,7 +49,11 @@ myblog/
 │   ├── css/extended/
 │   │   ├── export.css                # 导出按钮 + 打印排版
 │   │   └── site.css                  # 首页留白、时间线计数等微调
-│   └── images/brand/logo-512.png     # 导航栏图标（会被缩放到 26px 高）
+│   └── images/                       # 会被 Hugo 处理成 WebP + 响应式尺寸
+│       ├── blog/                     # 文章配图
+│       ├── tool/typora/              # 教学截图
+│       ├── study/math/               # 数轴图
+│       └── brand/logo-512.png        # 导航栏图标（构建时缩到 26px 高）
 ├── content/
 │   ├── 学习/
 │   │   ├── _index.md                 # 分区页：学习
@@ -74,19 +78,19 @@ myblog/
 │   ├── 404.html                      # 中文 404
 │   ├── archives.html                 # 时间线模板（覆盖主题，月份输出「12月」）
 │   ├── _default/single.md            # 导出 Markdown 用的输出模板
-│   ├── _markup/render-codeblock-mermaid.html
+│   ├── _markup/
+│   │   ├── render-codeblock-mermaid.html
+│   │   └── render-image.html         # 图片 → WebP + 响应式尺寸 + 宽高 + 懒加载
 │   └── _partials/
-│       ├── extend_head.html          # 注入 MathJax / Mermaid 脚本
+│       ├── extend_head.html          # 按需注入 MathJax / Mermaid（有公式才加载）
 │       ├── extend_post_content.html  # 文章底部导出按钮
 │       └── math.html                 # MathJax 配置
-├── static/
+├── static/                           # 只放原样发布的东西，不参与图片处理
 │   ├── favicon.ico                   # 16/32/48 三个尺寸打包在一个 ICO 里
 │   ├── favicon-16x16.png
 │   ├── favicon-32x32.png
 │   ├── apple-touch-icon.png          # 180×180
-│   └── images/
-│       ├── blog/                     # 文章配图
-│       └── brand/logo-512.png        # 站点 Logo 原图
+│   └── images/brand/logo-512.png     # 站点 Logo 原图（og / 备用）
 ├── themes/PaperMod/                  # 主题（Git Submodule，不要手改）
 ├── .gitignore
 ├── hugo.yaml                         # 站点配置
@@ -190,6 +194,8 @@ $$
 
 反引号里的内容（行内代码、代码块）不会被当成公式，可以放心写 `$`。公式多的时候注意别用 `\begin{aligned}` 之外的裸 HTML 包裹，passthrough 只认上面这四个分隔符。
 
+**MathJax 现在按页加载**，不用记开关：`layouts/_partials/extend_head.html` 会先去掉正文里的 `<pre>` / `<code>`，再看有没有 `$$`、`\[`、`\(`，有才注入脚本；另外 front matter 写 `math: true` 可以强制加载。想退回「全站无脑加载」就把 `hugo.yaml` 的 `params.math` 改成 `true`。当前 54 个页面里只有 2 篇数学笔记会加载它（改之前是 38 个页面全部加载）。
+
 ### 流程图 / 时序图
 
 用 Mermaid 代码块，并且在 front matter 里写 `mermaid: true`，否则脚本不加载、页面上只会显示纯文本：
@@ -206,13 +212,33 @@ graph TD
 
 ### 图片
 
-图片放 `static/images/<类目>/`，文章里用绝对路径引用（Hugo 会把 `static/` 映射到站点根）：
+图片放 `assets/images/<类目>/`，文章里照样用绝对路径引用：
 
 ```markdown
 ![说明文字](/images/blog/desk.jpg)
 ```
 
-现在库里有几张占位图：`static/images/blog/ink-sword.jpg`、`static/images/blog/desk.jpg`。换成自己的图时，注意压到 200 KB 以内（长边 1280 左右够用），图片多了页面会明显变重。
+放 `assets/` 而不是 `static/`，是因为构建时 `layouts/_markup/render-image.html` 会把它们过一遍 Hugo 图片处理：
+
+| 处理 | 效果 |
+| :--- | :--- |
+| 转 WebP（q80）+ 保留原格式兜底 | 现有 9 张图从 560 KB 降到 238 KB，约省 58% |
+| 生成 640w / 1280w 两档（原图更小就只用原尺寸） | 手机上不会下 1280 的大图 |
+| 写死 `width` / `height` | 图没加载完也不会把正文顶来顶去 |
+| `loading="lazy"` + `decoding="async"` | 首屏之外懒加载 |
+
+输出长这样（浏览器自己挑合适的档）：
+
+```html
+<picture>
+  <source type="image/webp" srcset="...640w.webp 640w, ...1280w.webp 1280w">
+  <img src="...1280w.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="书桌一角">
+</picture>
+```
+
+解析不到资源的图（外链、`.svg`、`.gif`、路径写错）会退回普通 `<img>`，不阻断构建；`check-content.mjs` 会同时查 `assets/` 和 `static/`，路径写错照样报错。
+
+现在库里的占位图在 `assets/images/blog/`（`ink-sword.jpg`、`desk.jpg`），教学截图在 `assets/images/tool/typora/`，数轴图在 `assets/images/study/math/`。换图时不用自己压，Hugo 会处理，但原图也别扔进来一张 4000px 的（构建会慢）。
 
 ## 搜索
 
@@ -294,7 +320,7 @@ node scripts/check-content.mjs --public public    # 内容体检
 | 新建文章 | 「+ 新建」选分区填标题 | `content/<分区>/<标题>.md`，默认 `draft: true` |
 | 改 front matter | 表单里改标题/时间/分类/标签/摘要/草稿/Mermaid/隐藏导出 | 直接改写文件头部，未知字段原样保留 |
 | 写正文 | Markdown 工具栏插入标题、加粗、链接、图片、代码块、公式、表格 | 文件正文 |
-| 贴图 | 「图片」按钮选本地文件 | 存 `static/images/uploads/YYYY-MM/`，正文插入 `![](/images/uploads/...)` |
+| 贴图 | 「图片」按钮选本地文件 | 存 `assets/images/uploads/YYYY-MM/`，正文插入 `![](/images/uploads/...)`，构建时自动转 WebP |
 | 保存 | `Ctrl/Cmd + S` | 写盘；`hugo server` 立刻热更新预览 |
 | 构建 + 体检 | 顶栏「构建 + 体检」或 `Ctrl/Cmd + Enter` | 跑 `hugo --gc --minify` + `node scripts/check-content.mjs --public public`，两步结果打在下方控制台 |
 | 发布 | 顶栏「发布」 | `git add -A` → 提交（弹框填信息）→ `git push origin HEAD`，之后由 Actions 部署 |
@@ -325,7 +351,7 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 | `/api/file?path=` | GET | 读单篇（front matter 条目 + 正文） |
 | `/api/file` | POST | 有 `path` 改写、无 `path` 新建 |
 | `/api/file/raw` | POST | 整篇源码保存（分区页 / 功能页用） |
-| `/api/upload` | POST | dataURL 图片落盘到 `static/images/uploads/` |
+| `/api/upload` | POST | dataURL 图片落盘到 `assets/images/uploads/`（构建时转 WebP） |
 | `/api/trash` | POST | 移入 `.trash/` |
 | `/api/build` | POST | 构建 + 体检两步 |
 | `/api/publish` | POST | 提交并推送 |
@@ -368,6 +394,23 @@ $env:ADMIN_HUGO = "D:\tools\hugo.exe"; node admin/server.mjs   # 指定 hugo 路
 > 为什么不是「点一下就下载 PDF」：静态站点没有后端，浏览器里要同时保住公式和中文清晰度，最稳的就是走打印；用 `html2canvas` 之类的截图方案会把公式糊成位图。真要一键下载，得在 Actions 里用无头 Chrome 预先生成 PDF（需装中文字体，构建时间会明显变长）。
 
 实现位置：按钮在 `layouts/_partials/extend_post_content.html`，Markdown 输出格式在 `hugo.yaml` 的 `mediaTypes` / `outputFormats` / `outputs`，模板是 `layouts/_default/single.md`，样式在 `assets/css/extended/export.css`。
+
+## 性能
+
+静态站点没有后端，能省的只有「不该传的字节」和「不该跑的脚本」，所以做了三件事：
+
+| 项 | 之前 | 现在 | 做法 |
+| :--- | :--- | :--- | :--- |
+| MathJax | 54 个 HTML 页面里 38 个都加载（含首页、标签页、纯文字文章） | 只有 2 篇数学笔记加载 | `extend_head.html` 先剥掉 `<pre>`/`<code>`，再看正文有没有 `$$` / `\[` / `\(`；另可用 `math: true` 强制 |
+| 文章图片 | 原图直出 9 张共 560 KB（JPG/PNG） | WebP 共 238 KB，省 58%；手机还只下 640w | `layouts/_markup/render-image.html`：WebP q80 + 640w/1280w + 宽高 + 懒加载，原格式做兜底 |
+| 布局跳动 | 图片没有尺寸，加载完页面会往下顶 | 无 | `width` / `height` 直接用图片真实尺寸 |
+
+还有一条不属于页面性能、但属于「打开目录会犯迷糊」的问题：Hugo 不会清理目标目录里的孤儿文件，`public/` 里可能留着已删除文章的旧页面和旧指纹 CSS。两种清法：
+
+```powershell
+hugo --gc --minify --cleanDestinationDir   # 构建时顺手删掉多余产物（推荐）
+# 或者双击外层目录的 myblog_cleanpublic.bat，删掉 public/ 后重建
+```
 
 ## Logo 与图标
 
@@ -418,7 +461,7 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | `params.homeInfoParams` | 首页简介的标题和正文 |
 | `params.dateFormat` | `2006年1月2日`，统一列表和文章页的日期格式 |
 | `params.fuseOpts` | 搜索参数与索引字段 |
-| `params.math` | 全局注入 MathJax，关掉则全站公式失效 |
+| `params.math` | 全站强制注入 MathJax；默认 `false`，改成按页自动判断（正文有公式才加载） |
 | `markup.goldmark.renderer.unsafe` | 允许输出原始 HTML，MathJax 脚本需要 |
 | `markup.goldmark.extensions.passthrough` | 公式分隔符白名单，必须与 `math.html` 里的 MathJax 配置保持一致 |
 | `outputs.page` | `[HTML, markdown]`，导出功能依赖它 |

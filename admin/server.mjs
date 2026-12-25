@@ -24,6 +24,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const CONTENT = path.join(ROOT, "content");
 const STATIC_DIR = path.join(ROOT, "static");
+const ASSET_DIR = path.join(ROOT, "assets");
 const TRASH = path.join(ROOT, ".trash");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
@@ -361,7 +362,8 @@ async function handleApi(req, res, url) {
       const ext = extMap[m[1].toLowerCase()] || path.extname(filename || "").toLowerCase() || ".png";
       const baseName = slugify(path.basename(String(filename || "image"), path.extname(String(filename || "")))) || "image";
       const month = new Date().toISOString().slice(0, 7);
-      const dir = path.join(STATIC_DIR, "images", "uploads", month);
+      // 存 assets/ 而不是 static/：这样 Hugo 会把图片处理成 WebP + 生成响应式尺寸
+      const dir = path.join(ASSET_DIR, "images", "uploads", month);
       await fsp.mkdir(dir, { recursive: true });
       let target = path.join(dir, `${baseName}${ext}`);
       let i = 2;
@@ -370,7 +372,7 @@ async function handleApi(req, res, url) {
         i++;
       }
       await fsp.writeFile(target, Buffer.from(m[2], "base64"));
-      const urlPath = "/" + toPosix(path.relative(STATIC_DIR, target));
+      const urlPath = "/" + toPosix(path.relative(ASSET_DIR, target));
       return json(res, 200, { ok: true, url: urlPath, bytes: fs.statSync(target).size });
     }
 

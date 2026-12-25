@@ -68,11 +68,13 @@ graph LR
 ```
 ````
 
-**图片**放到 `static/images/` 下，文章里用 `/images/...` 引用，不要用相对路径：
+**图片**放到 `assets/images/` 下，文章里还是用 `/images/...` 引用，不要用相对路径：
 
 ```markdown
 ![书桌一角](/images/blog/desk.jpg)
 ```
+
+放 `assets/` 的好处是构建时会自动转 WebP、生成 640w/1280w 两档、补上宽高和懒加载，不用自己压图、也不用担心手机下大图（详见 README「性能」一节）。
 
 ## 四、本地预览
 
@@ -108,7 +110,7 @@ GitHub Actions 收到推送，跑 `hugo --gc --minify`，把 `public/` 发到 Pa
 | 推上去但线上没有 | `draft` 还是 `true` | 改 `false` 再推 |
 | 页面空白一片 | front matter 少了 `title` 或格式写坏 | 本地 `hugo` 会报错，先本地构建 |
 | 流程图显示成一堆文字 | 忘了 `mermaid: true` | 补上 |
-| 图片 404 | 放进了 `assets/` 或用了相对路径 | 放 `static/images/`，用 `/images/...` |
+| 图片 404 | 放在 `static/images/` 以外的位置，或用了相对路径 | 放 `assets/images/`，用 `/images/...` 引用 |
 | URL 是一长串 `%E6%95%B0` | 文件名是中文 | 换成拼音或英文 slug |
 
 ## 小结

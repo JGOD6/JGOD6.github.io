@@ -1,8 +1,23 @@
-{{- /* Insert any custom code (web-analytics, resources, etc.); it will appear in the <head></head> section of every page. */ -}}
-{{- /* Can be overwritten by a partial with the same name in the global layouts. */ -}}
+{{- /* 只在真的可能有公式的页面注入 MathJax：
+       - site.Params.math 为真：全站注入（兜底开关）
+       - 当前页 front matter 写了 math: true
+       - 正文里出现 $$ / \[ / \( —— 自动判断，写的时候不用记任何开关
+       判断前先剔掉 <pre> 和 <code>，否则文章里讲「$$...$$」这种示例会被误判成有公式 */ -}}
+{{- $needsMath := false -}}
+{{- if site.Params.math -}}
+  {{- $needsMath = true -}}
+{{- else if .Params.math -}}
+  {{- $needsMath = true -}}
+{{- else if .Content -}}
+  {{- $plain := replaceRE `(?s)<pre.*?</pre>` "" .Content -}}
+  {{- $plain = replaceRE `(?s)<code.*?</code>` "" $plain -}}
+  {{- if findRE `\$\$|\\\(|\\\[` $plain -}}
+    {{- $needsMath = true -}}
+  {{- end -}}
+{{- end -}}
 
-{{- if site.Params.math }}
-  {{- partial "math.html" . }}
+{{- if $needsMath -}}
+  {{- partial "math.html" . -}}
 {{- end }}
 
 {{ if .Params.mermaid }}

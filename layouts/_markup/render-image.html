@@ -1,0 +1,53 @@
+{{- /* 覆盖主题的 render-image.html：
+       1) 本地图片从 assets/ 解析，交给 Hugo 图片处理生成 WebP（同时留原格式兜底）
+       2) 输出 width / height，避免图片加载时页面跳动
+       3) loading="lazy" + decoding="async"
+       解析不到资源（文件不存在、外链、svg、gif）时退回普通 <img>，不阻断构建。
+       注意：候选宽度必须包含原图宽度，否则比 640px 还小的截图会一个变体都生成不出来。 */ -}}
+{{- $u := urls.Parse .Destination -}}
+{{- $src := $u.String -}}
+{{- $img := false -}}
+{{- $p := "" -}}
+{{- if not $u.IsAbs -}}
+  {{- $p = strings.TrimPrefix "/" (strings.TrimPrefix "./" $u.Path) -}}
+  {{- with or (.PageInner.Resources.Get $p) (resources.Get $p) -}}
+    {{- $img = . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $rendered := false -}}
+{{- if and $img (in (slice "jpg" "jpeg" "png" "webp") $img.MediaType.SubType) -}}
+  {{- $widths := slice -}}
+  {{- range (slice 640 1280 $img.Width) -}}
+    {{- if le . $img.Width -}}{{- $widths = $widths | append . -}}{{- end -}}
+  {{- end -}}
+  {{- $widths = uniq $widths -}}
+  {{- $sizes := "(max-width: 800px) 92vw, 760px" -}}
+  {{- $webp := slice -}}
+  {{- $orig := slice -}}
+  {{- $fallback := "" -}}
+  {{- range $widths -}}
+    {{- $w := . -}}
+    {{- with $img.Resize (printf "%dx webp q80" $w) -}}
+      {{- $webp = $webp | append (printf "%s %dw" .RelPermalink $w) -}}
+      {{- if eq $w $img.Width }}{{ $fallback = .RelPermalink }}{{ end -}}
+    {{- end -}}
+    {{- with $img.Resize (printf "%dx q82" $w) -}}
+      {{- $orig = $orig | append (printf "%s %dw" .RelPermalink $w) -}}
+      {{- if eq $w $img.Width }}{{ $fallback = .RelPermalink }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $webp -}}
+    {{- $rendered = true -}}
+<picture>
+  <source type="image/webp" srcset="{{ delimit $webp ", " }}" sizes="{{ $sizes }}">
+  <img src="{{ $fallback }}" srcset="{{ delimit $orig ", " }}" sizes="{{ $sizes }}"
+       width="{{ $img.Width }}" height="{{ $img.Height }}"
+       loading="lazy" decoding="async" alt="{{ .Text }}"{{ with .Title }} title="{{ . }}"{{ end }}>
+</picture>
+  {{- end -}}
+{{- end -}}
+
+{{- if not $rendered -}}
+<img src="{{ $src }}" alt="{{ .Text }}"{{ with .Title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async">
+{{- end -}}

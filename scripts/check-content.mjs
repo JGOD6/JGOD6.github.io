@@ -6,6 +6,7 @@
  *   node scripts/check-content.mjs                     # 只查 front matter / 图片 / 围栏
  *   node scripts/check-content.mjs --public public      # 额外按构建产物查死链（推荐）
  *   node scripts/check-content.mjs --strict             # 警告也算失败
+ *   node scripts/check-content.mjs --assets assets      # 指定图片根目录（默认 assets，同时兼容 static）
  *
  * 退出码：有 error（或 --strict 下有 warning）时为 1。
  */
@@ -19,6 +20,7 @@ function parseArgs(argv) {
   const opts = {
     content: "content",
     staticDir: "static",
+    assetDir: "assets",
     publicDir: null,
     strict: false,
   };
@@ -26,6 +28,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--content") opts.content = argv[++i];
     else if (a === "--static") opts.staticDir = argv[++i];
+    else if (a === "--assets") opts.assetDir = argv[++i];
     else if (a === "--public") opts.publicDir = argv[++i];
     else if (a === "--strict") opts.strict = true;
     else if (a === "--help" || a === "-h") {
@@ -39,6 +42,7 @@ function parseArgs(argv) {
 const opts = parseArgs(process.argv.slice(2));
 const contentDir = path.resolve(CWD, opts.content);
 const staticDir = path.resolve(CWD, opts.staticDir);
+const assetDir = path.resolve(CWD, opts.assetDir);
 const publicDir = opts.publicDir ? path.resolve(CWD, opts.publicDir) : null;
 
 if (!fs.existsSync(contentDir)) {
@@ -256,8 +260,12 @@ for (const file of files) {
     if (/^(https?:)?\/\//.test(target) || target.startsWith("data:")) continue;
     const clean = target.split("#")[0].split("?")[0];
     if (clean.startsWith("/")) {
-      const p = path.join(staticDir, clean.replace(/^\//, ""));
-      if (!fs.existsSync(p)) err(file, `图片不存在：${clean}（应放在 ${rel(staticDir)}${clean}）`);
+      const rel0 = clean.replace(/^\//, "");
+      // 图片可以放 assets/（会被 Hugo 处理成 WebP）或 static/（原样发布）
+      const candidates = [path.join(assetDir, rel0), path.join(staticDir, rel0)];
+      if (!candidates.some((p) => fs.existsSync(p))) {
+        err(file, `图片不存在：${clean}（应放在 ${rel(assetDir)}${clean} 或 ${rel(staticDir)}${clean}）`);
+      }
     } else {
       warn(file, `图片用了相对路径：${clean}，建议改成 /images/... 绝对路径`);
     }

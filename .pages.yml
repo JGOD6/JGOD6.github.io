@@ -7,7 +7,7 @@
 # 功能页（搜索 / 时间线）不给 fields，会以源码方式打开，避免误改 layout / url / outputs。
 
 media:
-  input: static/images # 上传图片存到这里
+  input: assets/images # 上传图片存这里：assets/ 下的图会被 Hugo 转成 WebP 并生成响应式尺寸
   output: /images # 正文里写成的路径前缀
 
 settings:
