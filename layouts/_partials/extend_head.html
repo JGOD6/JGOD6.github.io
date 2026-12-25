@@ -8,9 +8,18 @@
 {{ if .Params.mermaid }}
 <script defer src="https://unpkg.com/mermaid@11/dist/mermaid.min.js"></script>
 <script>
-  document.addEventListener("DOMContentLoaded", () => {
-    mermaid.initialize({ startOnLoad: false, theme: "default" });
-    mermaid.run({ querySelector: ".mermaid" });
-  });
+  (function () {
+    function run() {
+      if (!window.mermaid) return;
+      var theme = document.documentElement.dataset.theme === "dark" ? "dark" : "neutral";
+      mermaid.initialize({ startOnLoad: false, theme: theme, securityLevel: "loose" });
+      mermaid.run({ querySelector: ".mermaid" });
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", run);
+    } else {
+      run();
+    }
+  })();
 </script>
 {{ end }}

@@ -10,9 +10,23 @@
 | :--- | :--- |
 | Hugo v0.173.0 | 静态站点生成器 |
 | PaperMod | 主题（Git Submodule 引入） |
-| Markdown | 文章格式，公式用 LaTeX，图表用 Mermaid |
+| MathJax 3 | 数学公式渲染 |
+| Mermaid 11 | 流程图 / 时序图 |
+| Fuse.js | 站内搜索（构建时导出 JSON 索引，浏览器里模糊匹配） |
 | GitHub Actions | 推送即自动构建部署 |
 | GitHub Pages | 静态托管 |
+
+## 站内能力
+
+| 功能 | 入口 | 说明 |
+| :--- | :--- | :--- |
+| 首页 | `/` | 站点简介 + 按时间倒序的文章卡片 |
+| 学习 / 工具 / 归档 | 顶部导航 | 三个内容分区，各自有分区页 |
+| 时间线 | `/时间线/` | 全站文章按「年 → 月」分组，`layouts/archives.html` 覆盖主题模板以输出中文年月 |
+| 搜索 | `/搜索/` | 纯前端搜索，索引为构建产物 `public/index.json` |
+| 标签 | `/tags/<标签>/` | front matter 里写了 `tags` 才生成，标签汇总页在 `/tags/` |
+| 导出 | 每篇文章底部 | Markdown 下载 + PDF（浏览器打印） |
+| 404 | 任意错误地址 | 中文提示 + 搜索/时间线/首页三个出口 + 最近 5 篇 |
 
 ## 目录结构
 
@@ -21,27 +35,48 @@ myblog/
 ├── .github/workflows/deploy.yml      # 构建 + 部署工作流
 ├── .vscode/tasks.json                # VS Code 任务：一键 hugo server
 ├── archetypes/default.md             # 新文章模板
-├── assets/css/extended/export.css    # 自定义样式（导出按钮 + 打印排版）
+├── assets/
+│   ├── css/extended/
+│   │   ├── export.css                # 导出按钮 + 打印排版
+│   │   └── site.css                  # 首页留白、时间线计数等微调
+│   └── images/brand/logo-512.png     # 导航栏图标（会被缩放到 26px 高）
 ├── content/
 │   ├── 学习/
 │   │   ├── _index.md                 # 分区页：学习
 │   │   └── 数学/
 │   │       ├── _index.md             # 分区页：数学
-│   │       └── 数学二 第一章 ....md   # 文章
+│   │       ├── 数学二 第一章 ....md
+│   │       ├── 数学二-第二章-....md   # 示例草稿，draft: true
+│   │       └── 泰勒公式与常用展开.md
 │   ├── 工具/
 │   │   ├── _index.md
-│   │   └── typora-guide.md
-│   └── 归档/
-│       ├── _index.md
-│       └── WhyWrite.md
+│   │   ├── git-常用命令速查.md
+│   │   ├── typora-guide.md
+│   │   └── 用-hugo-写博客的完整流程.md
+│   ├── 归档/
+│   │   ├── _index.md
+│   │   ├── WhyWrite.md
+│   │   └── 站点近况-搜索与时间线.md
+│   ├── search.md                     # 搜索页（layout: search，url: /搜索/）
+│   └── 时间线.md                      # 时间线页（layout: archives，url: /时间线/）
+├── i18n/zh-cn.yaml                   # 中文文案（主题只有 zh.yaml，zh-cn 需要自己补）
 ├── layouts/
+│   ├── 404.html                      # 中文 404
+│   ├── archives.html                 # 时间线模板（覆盖主题，月份输出「12月」）
 │   ├── _default/single.md            # 导出 Markdown 用的输出模板
 │   ├── _markup/render-codeblock-mermaid.html
 │   └── _partials/
 │       ├── extend_head.html          # 注入 MathJax / Mermaid 脚本
 │       ├── extend_post_content.html  # 文章底部导出按钮
 │       └── math.html                 # MathJax 配置
-├── static/images/                    # 图片，按类目分目录
+├── static/
+│   ├── favicon.ico                   # 16/32/48 三个尺寸打包在一个 ICO 里
+│   ├── favicon-16x16.png
+│   ├── favicon-32x32.png
+│   ├── apple-touch-icon.png          # 180×180
+│   └── images/
+│       ├── blog/                     # 文章配图
+│       └── brand/logo-512.png        # 站点 Logo 原图
 ├── themes/PaperMod/                  # 主题（Git Submodule，不要手改）
 ├── .gitignore
 ├── hugo.yaml                         # 站点配置
@@ -117,12 +152,14 @@ title: '新文章标题'
 | `date` | 发布时间，带时区，如 `2026-12-24T10:00:00+08:00` |
 | `draft` | `true` 时不构建；**发布前必须改 `false`** |
 | `categories` | 分类，用于生成分类页，如 `["学习"]`、`["工具"]`、`["归档"]` |
-| `tags` | 标签（可选），填了才会生成标签页 |
-| `summary` | 摘要，显示在列表页；不填则截取正文开头 |
+| `tags` | 标签，会生成标签页并进入搜索索引，如 `["数学二", "极限"]` |
+| `summary` | 摘要，显示在列表页、搜索结果和 404 的最近文章里；不填则截取正文开头 |
 | `mermaid` | `true` 时才加载 Mermaid 脚本，正文里画流程图必填 |
-| `hideExport` | `true` 时隐藏该篇底部的导出按钮 |
+| `hideExport` | `true` 时隐藏该篇底部的导出按钮（搜索页、时间线页已默认关闭） |
 
 文章必须放在 `content/<分区>/` 下，分区页（`_index.md`）已经建好，不要重复创建。
+
+搞不清楚就直接抄 `content/工具/git-常用命令速查.md` 的头部，或者把 `content/学习/数学/数学二-第二章-一元函数微分学.md`（草稿）改成 `draft: false` 当模板。
 
 ### 公式
 
@@ -141,7 +178,7 @@ $$
 \]
 ```
 
-反引号里的内容（行内代码、代码块）不会被当成公式，可以放心写 `$`。
+反引号里的内容（行内代码、代码块）不会被当成公式，可以放心写 `$`。公式多的时候注意别用 `\begin{aligned}` 之外的裸 HTML 包裹，passthrough 只认上面这四个分隔符。
 
 ### 流程图 / 时序图
 
@@ -155,13 +192,25 @@ graph TD
 ```
 ````
 
+图会跟着站点主题走：亮色用 `neutral`、暗色用 `dark`。切换主题后需要刷新页面，图才会换配色。
+
 ### 图片
 
 图片放 `static/images/<类目>/`，文章里用绝对路径引用（Hugo 会把 `static/` 映射到站点根）：
 
 ```markdown
-![说明文字](/images/study/math/等价无穷小数轴1.png)
+![说明文字](/images/blog/desk.jpg)
 ```
+
+现在库里有几张占位图：`static/images/blog/ink-sword.jpg`、`static/images/blog/desk.jpg`。换成自己的图时，注意压到 200 KB 以内（长边 1280 左右够用），图片多了页面会明显变重。
+
+## 搜索
+
+- 索引：`hugo.yaml` 里 `outputs.home` 加了 `JSON`，构建时由主题的 `layouts/index.json` 生成 `public/index.json`，字段是 `title / permalink / summary / tags / content`（由 `params.fuseOpts.keys` 决定）。
+- 匹配：`params.fuseOpts` 里 `threshold: 0.3`、`minMatchCharLength: 2`，对中文来说两个字起才算命中，避免单个字乱匹配。想要更宽松就调大 `threshold`。
+- 不想被搜到的页面写 `searchHidden: true`；搜索页和时间线页在模板里已经排除了。
+
+索引里带全文，站点文章多了以后 `index.json` 会变大（现在七篇文章不到 10 KB）。如果涨到几百 KB，可以在 `params.search.contentLength` 限制索引的正文长度。
 
 ## 导出功能
 
@@ -173,6 +222,21 @@ graph TD
 > 为什么不是「点一下就下载 PDF」：静态站点没有后端，浏览器里要同时保住公式和中文清晰度，最稳的就是走打印；用 `html2canvas` 之类的截图方案会把公式糊成位图。真要一键下载，得在 Actions 里用无头 Chrome 预先生成 PDF（需装中文字体，构建时间会明显变长）。
 
 实现位置：按钮在 `layouts/_partials/extend_post_content.html`，Markdown 输出格式在 `hugo.yaml` 的 `mediaTypes` / `outputFormats` / `outputs`，模板是 `layouts/_default/single.md`，样式在 `assets/css/extended/export.css`。
+
+## Logo 与图标
+
+现在是占位版：深色圆角底 + 白色剑身 + 金色护手。要换的话按这三处来，尺寸别改：
+
+| 文件 | 尺寸 | 用途 |
+| :--- | :--- | :--- |
+| `static/favicon.ico` | 内含 16/32/48 | 浏览器标签页 |
+| `static/favicon-16x16.png` | 16×16 | 标签页、书签 |
+| `static/favicon-32x32.png` | 32×32 | 高分屏标签页 |
+| `static/apple-touch-icon.png` | 180×180 | iOS 添加到主屏 |
+| `static/images/brand/logo-512.png` | 512×512 | 原图、分享预览 |
+| `assets/images/brand/logo-512.png` | 512×512 | 导航栏图标来源（构建时缩到 26px 高） |
+
+`assets/` 和 `static/` 各放一份是因为导航栏图标走 Hugo 的图片处理（需要 `assets/`），而 favicon 只要求能被原样访问（`static/`）。换图时两份都替换，保持一致。
 
 ## 部署
 
@@ -197,38 +261,37 @@ GitHub Actions（`.github/workflows/deploy.yml`）会在 ubuntu 上装 Hugo 0.17
 | `baseURL` | 站点地址，改域名时必须同步改 |
 | `title` | 站点标题「湫境剑」 |
 | `theme` | `PaperMod` |
-| `menu.main` | 顶部导航，当前为 首页 / 学习 / 工具 / 归档 |
+| `defaultContentLanguage` | `zh-cn`，决定 `<html lang>` 和主题文案语言（键名必须全小写） |
+| `languages.zh-cn` | `label`（语言名）、`title`、`locale`；**没有** `languageName` 这个键，Hugo 0.158 起已移除 |
+| `menu.main` | 顶部导航，当前 6 项：首页 / 学习 / 工具 / 归档 / 时间线 / 搜索 |
 | `params.mainSections` | 首页列出的分区：学习、工具、归档 |
+| `params.label` | 导航栏文字与图标（`icon` 指向 `assets/` 下的图，`iconHeight: 26`） |
+| `params.description` | 站点描述，用于 `<meta name="description">` 和分享卡片 |
+| `params.homeInfoParams` | 首页简介的标题和正文 |
+| `params.dateFormat` | `2006年1月2日`，统一列表和文章页的日期格式 |
+| `params.fuseOpts` | 搜索参数与索引字段 |
 | `params.math` | 全局注入 MathJax，关掉则全站公式失效 |
 | `markup.goldmark.renderer.unsafe` | 允许输出原始 HTML，MathJax 脚本需要 |
 | `markup.goldmark.extensions.passthrough` | 公式分隔符白名单，必须与 `math.html` 里的 MathJax 配置保持一致 |
 | `outputs.page` | `[HTML, markdown]`，导出功能依赖它 |
+| `outputs.home` | `[HTML, RSS, JSON]`，站内搜索依赖 `JSON` |
 
-### 已知问题：站点语言标记是 `en`
+### 中文与本地化：两个坑
 
-顶层的 `locale: "zh-CN"` 会被挂到默认语言 `en` 下面，**不改变 `<html lang>`**；站点语言由 `defaultContentLanguage` 决定，当前没设置，所以构建出来是 `<html lang="en">`，会影响阅读器的中文断行和朗读。
-
-修法（键名必须全小写，写 `zh-CN` 会让 Hugo 直接报错退出）：
-
-```yaml
-defaultContentLanguage: zh-cn
-languages:
-  zh-cn:
-    languageName: 中文
-    weight: 1
-    title: 湫境剑
-```
+1. **主题只有 `zh.yaml`，没有 `zh-cn.yaml`。** 语言键写成 `zh-cn` 后，主题文案会回退成英文（出现 `1 min`、`December`）。解决办法是在项目根目录放一份 `i18n/zh-cn.yaml`，内容照抄 `themes/PaperMod/i18n/zh.yaml`；主题升级后如果多出新文案，把新条目同步过来即可。
+2. **Hugo 的日期本地化不认 `zh-cn`。** `:date_long` 仍会输出英文月份，所以两处都改成显式格式：`params.dateFormat: "2006年1月2日"` 管列表和文章页，`layouts/archives.html` 里把月份分组从 `"January"` 改成 `"1"` 并手动拼「月」。动过这两处就不用再管语言标记了。
 
 ## 注意事项
 
 - `public/`、`resources/`、`.hugo_build.lock` 是构建产物，已在 `.gitignore` 中排除，**不要手动提交**。
 - `hugo` 构建不会清理目标目录里已经不存在的页面，`public/` 可能残留旧结构的幽灵页面（本地预览时能看到）。需要干净重建就整个删掉 `public/` 再构建，或用仓库外层目录的 `myblog_cleanpublic.bat`。
-- 主题是 Git Submodule，**不要直接改 `themes/PaperMod/` 里的文件**，所有定制走项目根目录的 `layouts/` 和 `assets/`（同名文件自动覆盖主题）。升级主题：
+- 主题是 Git Submodule，**不要直接改 `themes/PaperMod/` 里的文件**，所有定制走项目根目录的 `layouts/`、`assets/`、`i18n/`（同名文件自动覆盖主题）。升级主题：
 
   ```powershell
   git submodule update --remote themes/PaperMod
   ```
 
+  升级后记得回头看：`layouts/archives.html` 是抄主题模板改的，主题那边改了模板结构就得跟着同步。
 - 文章始终是 `content/` 下的纯 Markdown，不依赖任何第三方平台，可随时迁移。
 
 ## 仓库外层的两个辅助脚本

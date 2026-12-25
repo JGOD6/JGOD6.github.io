@@ -1,0 +1,19 @@
+/* 站点级微调 */
+
+/* 首页简介占的是 .first-entry 的位置，主题给它 320px 最小高度，
+   简介只有几行字时会在标题下留一大片空白。 */
+.home-info.first-entry {
+    min-height: auto;
+}
+
+/* 简介与文章列表之间的间距收紧一点 */
+.home-info {
+    margin-bottom: var(--gap);
+}
+
+/* 时间线的年月计数不要跟标题贴太近 */
+.archive-year-header sup.archive-count,
+.archive-month-header sup.archive-count {
+    font-size: 0.7em;
+    opacity: 0.55;
+}

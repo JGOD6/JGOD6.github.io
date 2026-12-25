@@ -1,7 +1,15 @@
 baseURL: "https://JGOD6.github.io/"
 title: "湫境剑"
 theme: "PaperMod"
-locale: "zh-CN"
+
+# 站点语言：key 必须全小写（写 zh-CN 会让 Hugo 直接报错退出）
+defaultContentLanguage: zh-cn
+languages:
+  zh-cn:
+    label: 中文
+    weight: 1
+    title: 湫境剑
+    locale: zh-CN
 
 menu:
   main:
@@ -21,6 +29,14 @@ menu:
       name: 归档
       url: /归档/
       weight: 40
+    - identifier: timeline
+      name: 时间线
+      url: /时间线/
+      weight: 50
+    - identifier: search
+      name: 搜索
+      url: /搜索/
+      weight: 60
     
 markup:
   goldmark:
@@ -58,9 +74,34 @@ outputs:
   page:
     - HTML
     - markdown
+  home:
+    - HTML
+    - RSS
+    - JSON          # 站内搜索的索引
 
 params:
   math: true   # 全局启用数学公式渲染
+  label:
+    text: "湫境剑"
+    icon: "images/brand/logo-512.png"   # 放在 assets/ 下，构建时会按高度缩放
+    iconHeight: 26
+  description: "湫境剑 · 一个不寄居在任何平台的自留地，记数学、记工具、记想法。"
+  dateFormat: "2006年1月2日"
+  homeInfoParams:
+    Title: "湫境剑"
+    Content: |
+      在这里写字：数学笔记、工具折腾，以及一些想起来才写的东西。
+      文章全部是 Markdown，存在本地，推送到 GitHub，剩下的交给自动构建。
+  fuseOpts:
+    isCaseSensitive: false
+    includeScore: true
+    shouldSort: true
+    location: 0
+    distance: 1000
+    threshold: 0.3
+    ignoreLocation: true
+    minMatchCharLength: 2
+    keys: ["title", "permalink", "summary", "tags", "content"]
   mainSections:
     - 学习
     - 工具
