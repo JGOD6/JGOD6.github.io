@@ -1,3 +1,19 @@
+{{- /* 移动端浏览器地址栏配色：浅色一套纸色，深色一套墨底。
+       PaperMod 的 head 会先输出一个不带 media 的 theme-color（取 params.assets.theme_color），
+       下面这条带 media 的深色版本会覆盖深色模式下的取色 */ -}}
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0e">
+
+{{- /* 分享卡片兜底：首页、分区页、标签页这类没有正文图的页面，用 Logo 顶一张 og:image；
+       文章页不动，交给 PaperMod 自己从正文首图取 */ -}}
+{{- if and (or .IsHome (eq .Kind "section") (eq .Kind "taxonomy") (eq .Kind "term")) (not .Params.cover) -}}
+  {{- with resources.Get site.Params.label.icon -}}
+    {{- if ne .MediaType.SubType "svg" -}}
+<meta property="og:image" content="{{ .Permalink }}">
+<meta name="twitter:card" content="summary_large_image">
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
 {{- /* 只在真的可能有公式的页面注入 MathJax：
        - site.Params.math 为真：全站注入（兜底开关）
        - 当前页 front matter 写了 math: true

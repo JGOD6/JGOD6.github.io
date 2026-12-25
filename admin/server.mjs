@@ -422,6 +422,9 @@ function startHugo() {
       "--disableLiveReload",
       "--buildDrafts",
       "--buildFuture",
+      // 渲染到内存：否则 hugo server 会把开发版页面（noindex、localhost canonical）
+      // 写进 public/，把 `hugo --gc --minify` 的产物盖掉，体检就会查错对象
+      "--renderToMemory",
       "--quiet",
     ],
     { cwd: ROOT, stdio: "ignore" }

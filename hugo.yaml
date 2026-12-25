@@ -40,6 +40,9 @@ menu:
       url: /搜索/
       weight: 60
     
+# 生成 /robots.txt（模板在 layouts/robots.txt）：明确放行抓取并指向 sitemap
+enableRobotsTXT: true
+
 markup:
   goldmark:
     renderer:
@@ -82,6 +85,13 @@ outputs:
     - JSON          # 站内搜索的索引
 
 params:
+  # 作者署名：PaperMod 的 <meta name="author"> 和分享卡片都会读这里
+  author: "湫境剑"
+
+  # 浏览器/移动端地址栏配色（深色模式的那一条在 layouts/_partials/extend_head.html 里）
+  assets:
+    theme_color: "#f6f2ea"
+
   # 数学公式默认按页按需加载：正文里出现 $$ / \[ / \( 或 front matter 写 math: true 才注入 MathJax。
   # 想退回「全站无脑加载」把这里改成 true。
   math: false
