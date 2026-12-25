@@ -42,11 +42,12 @@ git push
 | `params.description` | 站点描述，用于 `<meta name="description">` 和分享卡片 |
 | `params.homeInfoParams` | 首页简介 |
 | `params.dateFormat` | `2006年1月2日`，统一列表和文章页日期 |
-| `params.fuseOpts` | 搜索参数与索引字段 |
-| `params.math` | 全站强制注入 MathJax；默认 `false`，按页自动判断 |
+| `params.search` | 站内搜索：`contentLength` 索引正文长度、`fields` 索引字段、`limit` / `fuzzy` 前端行为 |
+| `params.ShowFullTextinRSS` | RSS 输出全文（`content:encoded`），配合 `layouts/rss.xml` |
+| `params.math` | 全站强制加载 KaTeX；默认 `false`，按页自动判断 |
 | `params.comments` / `params.giscus` | 评论区开关与参数 |
 | `params.analytics` | 访问统计，`goatcounter` / `cloudflare` 填一个 |
-| `markup.goldmark.renderer.unsafe` | 允许输出原始 HTML，MathJax 脚本需要 |
+| `markup.goldmark.renderer.unsafe` | 允许输出原始 HTML，公式脚本需要 |
 | `markup.goldmark.extensions.passthrough` | 公式分隔符白名单，必须与 `math.html` 一致 |
 | `outputs.page` | `[HTML, markdown]`，导出功能依赖它 |
 | `outputs.home` | `[HTML, RSS, JSON]`，站内搜索依赖 `JSON` |
@@ -101,6 +102,36 @@ params:
 **本地预览不计数**：`analytics.html` 用 `hugo.IsServer` 判断，`hugo server`（含后台的 1414）不注入脚本，只有 `hugo --gc --minify` 和 CI 构建才输出。否则你本地改稿刷新几百次，面板里的数据就没法看了。
 
 另外装了 uBlock / AdGuard 的访客会被拦住，实际 PV 会比面板数字略高，这是所有前端统计的通病。
+
+## 搜索索引与 RSS
+
+两个都是「输出层」的东西：一个给站内搜索，一个给订阅器，都在构建时生成，不进版本库。
+
+### 搜索索引 `/index.json`
+
+由主题模板 `layouts/index.json` 生成，前端是 `assets/js/fastsearch.js`（项目里覆盖了一份，只加了一件事：结果条目在标题下多显示一行摘要）。
+
+| 项 | 现在的值 | 说明 |
+| :--- | :--- | :--- |
+| `params.search.fields` | `title`、`summary`、`tags`、`content` | `title`/`permalink` 始终在条目里，不用重复写 |
+| `params.search.contentLength` | `1000` | 正文只存前 1000 字；`0` = 全文 |
+| `params.search.limit` | `20` | 最多列出 20 条结果 |
+| `params.search.fuzzy` | `true` | 标题/标签允许错字容错 |
+
+实测：7 篇文章的索引 15 KB（全文索引时 25.7 KB）。代价是**超长文章的后半段搜不到**，想补就把 `contentLength` 调大或设 `0`。
+
+旧的 `params.fuseOpts` 已经删掉了：主题仍兼容它（`keys` / `limit` / `isCaseSensitive`），但本站统一写在 `search` 下，避免两处配置打架。`searchHidden: true` 的文章不进索引。
+
+### RSS `/index.xml`
+
+`params.ShowFullTextinRSS: true` 打开全文输出（`content:encoded`）。项目覆盖的 `layouts/rss.xml` 在主题版本上多做了两件事，靠 `layouts/_partials/rss-body.html` 完成：
+
+| 处理 | 为什么 |
+| :--- | :--- |
+| `src` / `href` 的 `/...` 补成 `https://jgod6.github.io/...` | 阅读器会把 `/images/x.jpg` 解析到它自己的域名，图直接断 |
+| 去掉 `<picture>` / `<source>` 和 `img` 的 `srcset` / `sizes` | 响应式图用的也是站内相对路径，留着就是一堆 404；只保留绝对地址的 `src` |
+
+已知取舍：**正文里的公式在 RSS 里是 LaTeX 源码**（`\[ ... \]` 原样），阅读器不会渲染 —— 这是全文 RSS 的通病，点进网页才好看。另外 `<description>` 仍是摘要，全文只在 `content:encoded` 里。
 
 ## 产物与仓库卫生
 

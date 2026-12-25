@@ -3,24 +3,17 @@
        下面这条带 media 的深色版本会覆盖深色模式下的取色 */ -}}
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0e">
 
-{{- /* 分享卡片：有 cover 就交给 PaperMod；否则取正文第一张图；都没有就用这张 1200×630 的静态卡。
-       PaperMod 自带的 get-page-images 只认 page bundle 里的资源，本站图片是 /images/... 绝对路径，
-       抓不到，所以这里自己从渲染后的正文里抠第一个 <img src>。 */ -}}
-{{- if not .Params.cover }}
-{{- $hasCard := false }}
-{{- $og := "images/brand/og-1200x630.jpg" | absURL }}
-{{- with findRESubmatch `<img[^>]+src="([^"]+)"` (string .Content) 1 }}
-  {{- $og = index . 0 1 | absURL }}
-  {{- $hasCard = true }}
-{{- end }}
-<meta property="og:image" content="{{ $og }}">
-{{- if not $hasCard }}
+{{- /* 分享卡片：有 cover 就用 cover，否则正文第一张图，都没有就用 1200×630 的静态卡。
+       图的挑选逻辑集中在 social-image.html，twitter 那套标签由
+       layouts/_partials/templates/twitter_cards.html 负责，这里只补 og:image。
+       主题的 opengraph.html 只认 page bundle 资源，抓不到 /images/... 这种站内路径。 */ -}}
+{{- $card := partial "social-image.html" . }}
+<meta property="og:image" content="{{ $card.url }}">
+{{- if $card.fallback }}
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 {{- end }}
 <meta property="og:image:alt" content="{{ site.Title }} · {{ site.Params.tagline }}">
-<meta name="twitter:image" content="{{ $og }}">
-{{- end }}
 
 {{- /* 只在真的可能有公式的页面注入公式渲染：
        - site.Params.math 为真：全站注入（兜底开关）

@@ -2,7 +2,7 @@
 
 基于 [Hugo](https://gohugo.io/) + [PaperMod](https://github.com/adityatelange/hugo-PaperMod) 的个人博客。Markdown 写作，推到 `main` 后由 GitHub Actions 构建并发布到 GitHub Pages。
 
-> 在线地址：<https://JGOD6.github.io/>
+> 在线地址：<https://jgod6.github.io/>
 
 ## 站内能力
 
@@ -12,11 +12,12 @@
 | 分区 | 顶部导航 | 学习 / 工具 / 归档三个分区，各有分区页 |
 | 子分区 | `/学习/` 页头下方 | 有子分区时自动列磁贴（篇数 + 名称 + 摘要）；文章页面包屑走完整层级「首页 / 学习 / 数学」 |
 | 时间线 | `/时间线/` | 全站文章按「年 → 月」分组 |
-| 搜索 | `/搜索/` | 纯前端 Fuse.js，索引是构建产物 `index.json` |
+| 搜索 | `/搜索/` | 前端手写检索（`fastsearch.js`），结果带标题 + 摘要；索引是构建产物 `index.json` |
 | 标签 | `/tags/` | 写了 `tags` 才生成 |
 | 导出 | 每篇文章底部 | Markdown 下载 + PDF（浏览器打印） |
 | 接着读 | 每篇文章底部 | 按 tags / 分区自动推荐 3 篇相关文章 |
-| 分享卡片 | 任意页面被分享时 | 统一的 1200×630 墨金卡片；文章有正文图就用那张 |
+| 分享卡片 | 任意页面被分享时 | 统一的 1200×630 墨金卡片；文章有正文图就用那张；推特等平台一律出大图卡 |
+| 订阅 | `/index.xml` | RSS 全文输出（`content:encoded`），图片与链接都是绝对地址 |
 | 统计 | 后台面板 | GoatCounter，看 <https://jgod6.goatcounter.com/> |
 | 管理入口 | 顶栏右上「管理」 | 本地后台（`127.0.0.1:8787`）与网页后台（Pages CMS）两个入口 |
 | 评论 | 文章底部 | Giscus（存在 GitHub Discussions） |
@@ -28,7 +29,6 @@
 | Hugo v0.173.0 | 静态站点生成器，CI 固定同一版本 |
 | PaperMod | 主题，Git Submodule 引入 |
 | KaTeX 0.16 / Mermaid 11 | 公式 / 图表，都按页按需加载（KaTeX 已内置到 `static/vendor/`，不走 CDN） |
-| Fuse.js | 站内搜索 |
 | Node.js 18+ | 本地脚本：内容体检、新建文章、写作后台（零第三方依赖） |
 | GitHub Actions + Pages | 推送即构建部署，同时跑内容体检 |
 
@@ -60,8 +60,8 @@ git add . ; git commit -m "更新文章" ; git push                     # 4. 发
 ```
 myblog/
 ├── content/            文章与页面（分区靠目录表达）
-├── layouts/            覆盖主题的模板（首页 / 列表 / 文章 / 顶栏 / 404 / 图片渲染）
-├── assets/             skin.css 皮肤、图片源文件
+├── layouts/            覆盖主题的模板（首页 / 列表 / 文章 / 顶栏 / 404 / RSS / 图片渲染）
+├── assets/             skin.css 皮肤、搜索前端、图片源文件
 ├── static/             favicon 等原样发布的东西
 ├── admin/              本地写作后台（Node，只在本机跑）
 ├── scripts/            内容体检、新建文章

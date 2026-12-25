@@ -1,0 +1,13 @@
+{{- /*
+  把渲染后的正文改写成「RSS 阅读器友好」的 HTML：
+  1. 去掉 <picture>/<source> 响应式包装和 img 上的 srcset/sizes —— 这些用的是站内相对路径，
+     在阅读器里会按阅读器自己的域名解析而全部 404；留下绝对地址的 src 就够。
+  2. src/href 的站内绝对路径补上站点域名，锚点(#x)、协议链接原样保留。
+  入参是 HTML 字符串，返回处理后的字符串。
+*/ -}}
+{{- $html := . -}}
+{{- $html = replaceRE `</?picture[^>]*>` "" $html -}}
+{{- $html = replaceRE `<source[^>]*>` "" $html -}}
+{{- $html = replaceRE `\s(srcset|sizes)="[^"]*"` "" $html -}}
+{{- $html = replaceRE `(src|href)="/([^/"])` (printf `$1="%s$2` site.BaseURL) $html -}}
+{{- return $html -}}

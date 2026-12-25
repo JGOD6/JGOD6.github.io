@@ -58,7 +58,7 @@ mermaid: false
 | `tags` | 标签，生成标签页并进入搜索索引 |
 | `summary` | 摘要，不填则截正文开头；建议 60–80 字 |
 | `mermaid` | 正文有 Mermaid 图时必须为 `true` |
-| `math` | 强制加载 MathJax（通常不用写，自动判断） |
+| `math` | 强制加载 KaTeX（本地包）（通常不用写，自动判断） |
 | `hideExport` | `true` 隐藏底部导出按钮 |
 | `searchHidden` | `true` 不进搜索索引 |
 | `comments` | `false` 关闭本文评论区 |
@@ -136,9 +136,10 @@ graph TD
 ## 搜索
 
 - 索引来自 `outputs.home` 里的 `JSON`，构建成 `public/index.json`，字段是 `title / permalink / summary / tags / content`。
-- 匹配参数在 `params.fuseOpts`：`threshold: 0.3`、`minMatchCharLength: 2`（中文两个字起算），想更宽松就调大 `threshold`。
+- 匹配逻辑在 `assets/js/fastsearch.js`（项目覆盖主题版，只额外加了一行摘要显示）：标题权重最高，摘要和正文命中次之，标题/标签还带错字容错。
+- 可调项都在 `params.search`：`limit`（最多 20 条）、`fuzzy`（是否容错）、`contentLength`（正文索引长度）。
 - 不想被搜到写 `searchHidden: true`；搜索页和时间线页在模板里已排除。
-- 索引带全文，文章多了 `index.json` 会变大；涨到几百 KB 时用 `params.search.contentLength` 截断正文长度。
+- `contentLength: 1000` 意味着超过 1000 字的长文，后半段搜不到；想搜全就设成 `0`，代价是索引变大（现在 7 篇文章 15 KB，全文时 25.7 KB）。
 
 ## 导出
 

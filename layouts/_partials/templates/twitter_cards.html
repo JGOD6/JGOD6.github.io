@@ -1,0 +1,27 @@
+{{- /* 覆盖主题的同名 partial（layouts/_partials/templates/twitter_cards.html）。
+       主题版本只有在 cover 或 page bundle 图时才用 summary_large_image，本站图片放在
+       assets/static 下、正文写 /images/...，主题抓不到，结果所有文章都是小卡。
+       这里统一走 social-image.html：只要有一张卡就用大图卡。 */ -}}
+{{- $card := partial "social-image.html" . -}}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ $card.url }}">
+<meta name="twitter:image:alt" content="{{ with .Title }}{{ . }}{{ else }}{{ site.Title }}{{ end }}">
+
+{{- with or .Title site.Title site.Params.title | plainify }}
+<meta name="twitter:title" content="{{ . }}">
+{{- end }}
+
+{{- with or .Description .Summary site.Params.description | plainify | htmlUnescape }}
+<meta name="twitter:description" content="{{ trim . "\n\r\t " }}">
+{{- end }}
+
+{{- with site.Params.social }}
+{{- if reflect.IsMap . }}
+{{- with .twitter }}
+{{- $handle := . }}
+{{- if not (strings.HasPrefix $handle "@") }}{{ $handle = printf "@%v" $handle }}{{ end }}
+<meta name="twitter:site" content="{{ $handle }}">
+<meta name="twitter:creator" content="{{ $handle }}">
+{{- end }}
+{{- end }}
+{{- end }}

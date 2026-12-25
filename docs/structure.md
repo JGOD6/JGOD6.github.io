@@ -23,9 +23,10 @@ myblog/
 │   ├── check-content.mjs             # 内容体检
 │   └── new-post.mjs                  # 命令行新建文章
 ├── assets/                           # 走 Hugo 处理管线的东西
+│   ├── js/fastsearch.js              # 站内搜索前端（覆盖主题版：结果条目多一行摘要）
 │   ├── css/extended/
 │   │   ├── skin.css                  # 整套皮肤：设计令牌、顶栏、hero、卡片、正文、目录、时间线
-│   │   ├── site.css                  # 首页留白、时间线计数等微调
+│   │   ├── site.css                  # 首页留白、时间线计数、搜索结果摘要等微调
 │   │   └── export.css                # 导出按钮 + 打印排版
 │   └── images/
 │       ├── blog/                     # 文章配图
@@ -55,6 +56,7 @@ myblog/
 │   ├── list.html                     # 分区 / 分类 / 标签列表 + 子分区入口 + 分页
 │   ├── single.html                   # 文章页：面包屑 + 正文 + 右侧目录 + 阅读进度
 │   ├── robots.txt                    # 生成 /robots.txt
+│   ├── rss.xml                       # RSS：全文 content:encoded + 图片/链接绝对化
 │   ├── _default/single.md            # 导出 Markdown 用的输出模板
 │   ├── _markup/
 │   │   ├── render-image.html         # 图片 → WebP + 响应式 + 宽高 + 懒加载
@@ -62,11 +64,14 @@ myblog/
 │   └── _partials/
 │       ├── header.html               # 顶栏：品牌 + 菜单 + 搜索 / 管理 / 主题切换
 │       ├── section-trail.html        # 卡片上的层级文字（学习 / 数学）
-│       ├── extend_head.html          # 按需注入 MathJax / Mermaid + 分享卡片兜底
+│       ├── social-image.html         # 每页分享卡用哪张图（cover → 正文首图 → 默认卡）
+│       ├── templates/twitter_cards.html  # 推特大图卡（覆盖主题版，恒 summary_large_image）
+│       ├── rss-body.html             # RSS 正文改造：去 picture/srcset、链接绝对化
+│       ├── extend_head.html          # 按需注入 KaTeX / Mermaid + og:image 系列
 │       ├── extend_post_content.html  # 文章底部导出按钮
 │       ├── comments.html             # Giscus 评论区（懒加载 + 跟随主题）
 │       ├── analytics.html            # 访问统计（留空不注入）
-│       └── math.html                 # MathJax 配置
+│       └── math.html                 # KaTeX 配置
 ├── static/                           # 原样发布，不参与图片处理
 │   ├── favicon.ico                   # 16/32/48 打包在一个 ICO
 │   ├── favicon-16x16.png

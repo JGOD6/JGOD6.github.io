@@ -1,4 +1,4 @@
-baseURL: "https://JGOD6.github.io/"
+baseURL: "https://jgod6.github.io/"
 title: "湫境剑"
 theme: "PaperMod"
 
@@ -46,7 +46,7 @@ enableRobotsTXT: true
 markup:
   goldmark:
     renderer:
-      unsafe: true          # 允许渲染器输出原始 HTML，MathJax 脚本需要
+      unsafe: true          # 允许渲染器输出原始 HTML，公式脚本需要
     extensions:
       passthrough:
         enable: true
@@ -92,7 +92,7 @@ params:
   assets:
     theme_color: "#f6f2ea"
 
-  # 数学公式默认按页按需加载：正文里出现 $$ / \[ / \( 或 front matter 写 math: true 才注入 MathJax。
+  # 数学公式默认按页按需加载：正文里出现 $$ / \[ / \( 或 front matter 写 math: true 才注入 KaTeX。
   # 想退回「全站无脑加载」把这里改成 true。
   math: false
 
@@ -115,6 +115,18 @@ params:
     goatcounter: "https://jgod6.goatcounter.com/count"
     cloudflare: ""          # 或 Cloudflare Web Analytics 的 token（两者二选一）
 
+  # 站内搜索：索引由 layouts/index.json（主题模板）生成，前端 assets/js/fastsearch.js 检索
+  # contentLength：正文只索引前 1000 字，长文后半段搜不到但索引小一半；
+  # fields：条目本来就带 title/permalink，这里再取 summary（结果条目多显示一行摘要）和 tags、content。
+  search:
+    contentLength: 1000
+    fields: ["title", "summary", "tags", "content"]
+    limit: 20            # 最多列出多少条
+    fuzzy: true          # 允许标题/标签的错字容错
+
+  # RSS 输出全文（主题 rss.xml 读这个开关），配合 layouts/rss.xml 把站内图片改成绝对地址
+  ShowFullTextinRSS: true
+
   label:
     text: "湫境剑"
     icon: "images/brand/logo-512.png"   # 放在 assets/ 下，构建时会按高度缩放
@@ -135,16 +147,6 @@ params:
     Content: |
       在这里写字：数学笔记、工具折腾，以及一些想起来才写的东西。
       文章全部是 Markdown，存在本地，推送到 GitHub，剩下的交给自动构建。
-  fuseOpts:
-    isCaseSensitive: false
-    includeScore: true
-    shouldSort: true
-    location: 0
-    distance: 1000
-    threshold: 0.3
-    ignoreLocation: true
-    minMatchCharLength: 2
-    keys: ["title", "permalink", "summary", "tags", "content"]
   mainSections:
     - 学习
     - 工具
