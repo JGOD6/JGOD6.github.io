@@ -22,10 +22,10 @@
 <meta name="twitter:image" content="{{ $og }}">
 {{- end }}
 
-{{- /* 只在真的可能有公式的页面注入 MathJax：
+{{- /* 只在真的可能有公式的页面注入公式渲染：
        - site.Params.math 为真：全站注入（兜底开关）
        - 当前页 front matter 写了 math: true
-       - 正文里出现 $$ / \[ / \( —— 自动判断，写的时候不用记任何开关
+       - 正文里出现 $$ / $ / \( / \[ —— 自动判断，写的时候不用记任何开关
        判断前先剔掉 <pre> 和 <code>，否则文章里讲「$$...$$」这种示例会被误判成有公式 */ -}}
 {{- $needsMath := false -}}
 {{- if site.Params.math -}}
@@ -35,7 +35,7 @@
 {{- else if .Content -}}
   {{- $plain := replaceRE `(?s)<pre.*?</pre>` "" .Content -}}
   {{- $plain = replaceRE `(?s)<code.*?</code>` "" $plain -}}
-  {{- if findRE `\$\$|\\\(|\\\[` $plain -}}
+  {{- if findRE `\$\$|\\\(|\\\[|\$[^$<]{1,200}\$` $plain -}}
     {{- $needsMath = true -}}
   {{- end -}}
 {{- end -}}

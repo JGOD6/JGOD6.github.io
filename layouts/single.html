@@ -102,7 +102,10 @@
     {{- if $hasToc }}
     <aside class="post-aside">
       <div class="toc-card">
-        <p class="toc-title">目录</p>
+        <div class="toc-head">
+          <p class="toc-title">目录</p>
+          <button class="toc-toggle" type="button" aria-expanded="true" aria-controls="TableOfContents">收起</button>
+        </div>
         {{ $toc }}
       </div>
     </aside>
@@ -156,6 +159,97 @@
     }, { passive: true });
     window.addEventListener("resize", pick, { passive: true });
     pick();
+  })();
+
+  /* 目录折叠：手动收起会记进 localStorage；平板（目录跑到正文上方）且条目多时默认收起 */
+  (function () {
+    var card = document.querySelector(".toc-card");
+    if (!card) return;
+    var btn = card.querySelector(".toc-toggle");
+    var nav = card.querySelector("nav#TableOfContents");
+    if (!btn || !nav) return;
+    var KEY = "pref-toc-collapsed";
+    function apply(collapsed) {
+      card.classList.toggle("is-collapsed", collapsed);
+      btn.textContent = collapsed ? "展开" : "收起";
+      btn.setAttribute("aria-expanded", String(!collapsed));
+    }
+    var saved = localStorage.getItem(KEY);
+    var stacked = window.matchMedia("(max-width: 1080px)").matches;
+    var many = nav.querySelectorAll("a").length >= 6;
+    apply(saved === null ? (stacked && many) : saved === "1");
+    btn.addEventListener("click", function () {
+      var next = !card.classList.contains("is-collapsed");
+      apply(next);
+      try { localStorage.setItem(KEY, next ? "1" : "0"); } catch (e) {}
+    });
+  })();
+
+  /* 图片放大：点正文图开全屏，Esc / 点遮罩 / 点关闭按钮退出，取最大档清晰度 */
+  (function () {
+    var content = document.querySelector(".md-content");
+    if (!content || !content.querySelector("img")) return;
+
+    var box = document.createElement("div");
+    box.className = "lightbox";
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", "图片预览");
+    box.innerHTML =
+      '<button class="lightbox-close" type="button" aria-label="关闭预览">×</button>' +
+      '<img alt="" decoding="async"><p class="lightbox-cap"></p>';
+    document.body.appendChild(box);
+
+    var big = box.querySelector("img");
+    var cap = box.querySelector(".lightbox-cap");
+    var lastFocus = null;
+
+    function biggest(img) {
+      var best = "", bestW = 0, sets = [];
+      var pic = img.closest("picture");
+      var webp = pic && pic.querySelector('source[srcset]');
+      if (webp) sets.push(webp.getAttribute("srcset"));
+      if (img.getAttribute("srcset")) sets.push(img.getAttribute("srcset"));
+      sets.forEach(function (set) {
+        set.split(",").forEach(function (part) {
+          var bits = part.trim().split(/\s+/);
+          var w = parseInt(bits[1], 10) || 0;
+          // 用 > 而不是 >=：同宽度时保留先遍历到的 WebP（体积更小）
+          if (bits[0] && w > bestW) { bestW = w; best = bits[0]; }
+        });
+      });
+      return best || img.currentSrc || img.src;
+    }
+
+    function open(img) {
+      lastFocus = img;
+      big.src = biggest(img);
+      big.alt = img.alt || "";
+      cap.textContent = img.alt || "";
+      cap.hidden = !img.alt;
+      box.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      box.querySelector(".lightbox-close").focus();
+    }
+
+    function close() {
+      box.hidden = true;
+      big.removeAttribute("src");
+      document.documentElement.style.overflow = "";
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    content.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t && t.tagName === "IMG" && !t.closest("a")) open(t);
+    });
+    box.addEventListener("click", function (e) {
+      if (e.target === box || e.target.classList.contains("lightbox-close")) close();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !box.hidden) close();
+    });
   })();
 </script>
 {{- end }}

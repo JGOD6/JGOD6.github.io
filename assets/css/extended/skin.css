@@ -1006,12 +1006,43 @@ a {
   overflow: auto;
 }
 
+.toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
 .toc-title {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--accent);
+}
+
+.toc-toggle {
+  flex: none;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.toc-toggle:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.toc-card.is-collapsed nav#TableOfContents {
+  display: none;
 }
 
 .toc-card nav#TableOfContents ul {
@@ -1172,6 +1203,99 @@ a {
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+  cursor: zoom-in;
+}
+
+/* 白底截图在深色模式下太扎眼：整体压一点亮度，浅色模式不动 */
+html[data-theme="dark"] .md-content img {
+  filter: brightness(0.88) contrast(0.96);
+}
+
+/* ---------- 公式（KaTeX） ---------- */
+
+.md-content .katex {
+  font-size: 1.04em; /* 数学体比正文字号略小，放大一点才和中文同高 */
+}
+
+.md-content .katex-display {
+  margin: 1.5em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden; /* 行间公式太宽时横向滚动，不撑破正文栏 */
+}
+
+/* ---------- 图片放大（lightbox） ---------- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4vh 4vw;
+  background: rgba(8, 8, 10, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox img {
+  max-width: 96vw;
+  max-height: 82vh;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  background: #0b0b0d;
+}
+
+.lightbox-cap {
+  margin: 0;
+  max-width: 76ch;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b9b09f;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2ece1;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightbox {
+    animation: lightbox-in 0.16s ease;
+  }
+
+  @keyframes lightbox-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 .md-content table {

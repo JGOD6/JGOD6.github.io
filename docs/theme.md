@@ -41,11 +41,34 @@
 
 现在库里的占位图在 `assets/images/blog/`（`ink-sword.jpg`、`desk.jpg`），教学截图在 `assets/images/tool/typora/`，数轴图在 `assets/images/study/math/`，后台贴图落在 `assets/images/uploads/`。
 
-## MathJax 按页加载
+## 公式：本地 KaTeX，按页加载
 
-`layouts/_partials/extend_head.html` 先剥掉 `<pre>` / `<code>`，再看正文有没有 `$$`、`\[`、`\(`，有才注入脚本。效果：54 个 HTML 页面里只有少数数学笔记会加载它（早先是 38 个页面全加载）。写 `math: true` 可强制，`params.math: true` 可退回全站加载。
+`layouts/_partials/extend_head.html` 先剥掉 `<pre>` / `<code>`，再看正文有没有 `$$`、`$…$`、`\[`、`\(`，有才注入。效果：只有数学笔记会加载这三个文件，普通文章零负担。写 `math: true` 可强制加载，`params.math: true` 可退回全站加载。
 
-`layouts/_partials/math.html` 里的 MathJax 分隔符配置必须和 `hugo.yaml` 的 `markup.goldmark.extensions.passthrough` 保持一致，改一个就要改另一个。
+| 文件 | 大小 | 说明 |
+| :--- | ---: | :--- |
+| `static/vendor/katex/katex.min.css` | 23 KB | 样式，字体只留 woff2（20 个，共约 230 KB） |
+| `static/vendor/katex/katex.min.js` | 275 KB | 渲染引擎 |
+| `static/vendor/katex/contrib/auto-render.min.js` | 3.7 KB | 扫描正文里的分隔符 |
+
+原来走 MathJax + cdnjs，实测本机 12 秒超时打不开，公式一直裸奔，所以换成本地 KaTeX，不再依赖境外 CDN。
+
+`layouts/_partials/math.html` 里有两个坑，改之前先读注释：
+
+- **脚本要同步加载，渲染要等正文出现**。渲染不能用 `DOMContentLoaded`：本站 head 里有外部脚本可能长期挂住，DCL 迟迟不触发（实测本地预览 4 秒仍未触发），用事件会静默不渲染。现在改成轮询等 `.post-single`。
+- **渲染范围是 `.post-single` 而不是 `.md-content`**，这样目录里的标题公式（「展开 ($x\to0$)」）也会渲染。代价是目录窄，长公式会折行。
+
+## 阅读体验：目录折叠、图片放大、深色图柔化
+
+三件都在 `layouts/single.html` 尾部和 `assets/css/extended/skin.css`：
+
+| 功能 | 行为 |
+| :--- | :--- |
+| 目录折叠 | 点标题栏右侧「收起 / 展开」；选择记进 `localStorage["pref-toc-collapsed"]`；没有记录时，宽度 ≤1080px 且目录条目 ≥6 条才默认收起 |
+| 图片放大 | 点正文图开全屏（`role=dialog`），取 `<picture>` 里最大宽度的 WebP；Esc / 点遮罩 / 点右上按钮关闭，关闭后焦点回到原图；空 alt 不显示图注 |
+| 深色图柔化 | `html[data-theme="dark"] .md-content img { filter: brightness(.88) contrast(.96) }`，只压暗正文里的白底截图，放大后的原图不受影响 |
+
+图片放大对 `a` 标签内的图不接管（那些是外链图，点击应该跳转）。手机上（≤820px）目录整块隐藏，折叠按钮随之不出现。
 
 ## 分享卡片
 

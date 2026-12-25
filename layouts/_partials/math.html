@@ -1,10 +1,33 @@
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<!-- 公式渲染：本地 KaTeX（不用 CDN——cdnjs 在国内经常超时，导致公式裸奔）
+     资源在 static/vendor/katex/，只保留 woff2 字体，合计约 560 KB。
+     两个 script 用同步方式，保证内联初始化时 renderMathInElement 已就绪；
+     渲染时机用轮询而不是 DOMContentLoaded：本站 head 里有外部脚本可能长期挂住，
+     DCL 迟迟不触发（实测本地预览 4 秒仍未触发），依赖它会导致公式静默不渲染。 -->
+<link rel="stylesheet" href="{{ "vendor/katex/katex.min.css" | relURL }}">
+<script src="{{ "vendor/katex/katex.min.js" | relURL }}"></script>
+<script src="{{ "vendor/katex/contrib/auto-render.min.js" | relURL }}"></script>
 <script>
-  window.MathJax = {
-    tex: {
-      displayMath: [['$$', '$$'], ['\\[', '\\]']],
-      inlineMath: [['$', '$'], ['\\(', '\\)']]
+  (function () {
+    var tries = 0;
+    function run() {
+      // 渲染范围是整篇文章而不是只 .md-content：目录里的标题也带公式（如「展开 ($x\to0$)」）
+      var el = document.querySelector(".post-single") || document.querySelector(".md-content");
+      if (!el || typeof renderMathInElement !== "function") {
+        if (tries++ < 80) return setTimeout(run, 50);
+        return;
+      }
+      renderMathInElement(el, {
+        // 顺序有意义：$$ 必须在 $ 之前，否则会被拆成两个空行内公式
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false, // 写错语法时显示红色源码，而不是整段消失
+        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "option"]
+      });
     }
-  };
+    run();
+  })();
 </script>
-<script id="MathJax-script" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>

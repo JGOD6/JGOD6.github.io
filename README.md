@@ -20,13 +20,14 @@
 | 统计 | 后台面板 | GoatCounter，看 <https://jgod6.goatcounter.com/> |
 | 管理入口 | 顶栏右上「管理」 | 本地后台（`127.0.0.1:8787`）与网页后台（Pages CMS）两个入口 |
 | 评论 | 文章底部 | Giscus（存在 GitHub Discussions） |
+| 阅读体验 | 文章页 | 目录可折叠、点图放大、深色模式压暗白底截图、公式由本地 KaTeX 渲染 |
 | 404 | 任意错误地址 | 中文提示 + 搜索/时间线/首页三个出口 + 最近 5 篇 |
 
 | 组件 | 用途 |
 | :--- | :--- |
 | Hugo v0.173.0 | 静态站点生成器，CI 固定同一版本 |
 | PaperMod | 主题，Git Submodule 引入 |
-| MathJax 3 / Mermaid 11 | 公式 / 图表，都按页按需加载 |
+| KaTeX 0.16 / Mermaid 11 | 公式 / 图表，都按页按需加载（KaTeX 已内置到 `static/vendor/`，不走 CDN） |
 | Fuse.js | 站内搜索 |
 | Node.js 18+ | 本地脚本：内容体检、新建文章、写作后台（零第三方依赖） |
 | GitHub Actions + Pages | 推送即构建部署，同时跑内容体检 |
