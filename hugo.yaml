@@ -112,7 +112,7 @@ params:
 
   # 访问统计：填一个即可，两个都空则完全不注入脚本。
   analytics:
-    goatcounter: ""         # 例：https://qiujingjian.goatcounter.com/count
+    goatcounter: "https://jgod6.goatcounter.com/count"
     cloudflare: ""          # 或 Cloudflare Web Analytics 的 token（两者二选一）
 
   label:

@@ -3,16 +3,24 @@
        下面这条带 media 的深色版本会覆盖深色模式下的取色 */ -}}
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0e">
 
-{{- /* 分享卡片兜底：首页、分区页、标签页这类没有正文图的页面，用 Logo 顶一张 og:image；
-       文章页不动，交给 PaperMod 自己从正文首图取 */ -}}
-{{- if and (or .IsHome (eq .Kind "section") (eq .Kind "taxonomy") (eq .Kind "term")) (not .Params.cover) -}}
-  {{- with resources.Get site.Params.label.icon -}}
-    {{- if ne .MediaType.SubType "svg" -}}
-<meta property="og:image" content="{{ .Permalink }}">
-<meta name="twitter:card" content="summary_large_image">
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
+{{- /* 分享卡片：有 cover 就交给 PaperMod；否则取正文第一张图；都没有就用这张 1200×630 的静态卡。
+       PaperMod 自带的 get-page-images 只认 page bundle 里的资源，本站图片是 /images/... 绝对路径，
+       抓不到，所以这里自己从渲染后的正文里抠第一个 <img src>。 */ -}}
+{{- if not .Params.cover }}
+{{- $hasCard := false }}
+{{- $og := "images/brand/og-1200x630.jpg" | absURL }}
+{{- with findRESubmatch `<img[^>]+src="([^"]+)"` (string .Content) 1 }}
+  {{- $og = index . 0 1 | absURL }}
+  {{- $hasCard = true }}
+{{- end }}
+<meta property="og:image" content="{{ $og }}">
+{{- if not $hasCard }}
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+{{- end }}
+<meta property="og:image:alt" content="{{ site.Title }} · {{ site.Params.tagline }}">
+<meta name="twitter:image" content="{{ $og }}">
+{{- end }}
 
 {{- /* 只在真的可能有公式的页面注入 MathJax：
        - site.Params.math 为真：全站注入（兜底开关）
