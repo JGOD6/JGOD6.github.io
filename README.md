@@ -22,7 +22,8 @@
 | 功能 | 入口 | 说明 |
 | :--- | :--- | :--- |
 | 首页 | `/` | 站点简介 + 按时间倒序的文章卡片 |
-| 学习 / 工具 / 归档 | 顶部导航 | 三个内容分区，各自有分区页 |
+| 学习 / 工具 / 归档 | 顶部导航 | 三个内容分区，各自有分区页；`学习` 下还有子分区 `数学`（`content/学习/数学/`） |
+| 子分区 | `/学习/` 页头下方 | 有子分区时自动列出磁贴（篇数 + 名称 + 摘要）；文章页面包屑走完整层级「首页 / 学习 / 数学」，卡片徽章显示「学习 / 数学」 |
 | 时间线 | `/时间线/` | 全站文章按「年 → 月」分组，`layouts/archives.html` 覆盖主题模板以输出中文年月 |
 | 搜索 | `/搜索/` | 纯前端搜索，索引为构建产物 `public/index.json` |
 | 标签 | `/tags/<标签>/` | front matter 里写了 `tags` 才生成，标签汇总页在 `/tags/` |
@@ -35,6 +36,8 @@
 视觉是「墨底 + 剑光」：深色近墨（`#0a0b0e`）、浅色宣纸（`#f6f2ea`），暖金作主色（浅色 `#9a6c22` / 深色 `#d8b26a`），标题走宋体（`--font-serif`）、正文无衬线、代码等宽。
 
 实现方式是**保留 PaperMod 当引擎，只换模板加皮肤**：主题的深浅切换、代码复制、搜索、锚点脚本一个没动，`layouts/` 里覆盖 `index.html`（首页）、`list.html`（列表）、`single.html`（文章页）、`_partials/header.html`（顶栏），皮肤全部在 `assets/css/extended/skin.css`。PaperMod 会把 `css/extended/*.css` 按字母序拼进同一个 bundle，所以 `skin.css` 天然排在 `site.css` 之后。
+
+层级（学习 › 数学）只在这三处体现，都靠 `.Ancestors` / `.Sections`，不额外维护字段：列表页 `.subsections` 磁贴（`.Sections` 非空才出现）、文章页面包屑（`.Ancestors.Reverse` 过滤掉 home）、卡片徽章（`_partials/section-trail.html`，同一套逻辑输出「学习 / 数学」）。
 
 改外观只需要动 `skin.css` 顶部的设计令牌：
 
@@ -103,7 +106,7 @@ myblog/
 │   ├── 404.html                      # 中文 404
 │   ├── archives.html                 # 时间线模板（覆盖主题，月份输出「12月」）
 │   ├── index.html                    # 首页：hero + 分区磁贴 + 最近 6 篇
-│   ├── list.html                     # 分区 / 分类 / 标签列表卡片流 + 自定义分页
+│   ├── list.html                     # 分区 / 分类 / 标签列表卡片流 + 子分区入口 + 自定义分页
 │   ├── single.html                   # 文章页：面包屑 + 正文 720px + 右侧吸顶目录 + 阅读进度条
 │   ├── _default/single.md            # 导出 Markdown 用的输出模板
 │   ├── _markup/
@@ -115,7 +118,8 @@ myblog/
 │       ├── extend_head.html          # 按需注入 MathJax / Mermaid（有公式才加载）
 │       ├── extend_post_content.html  # 文章底部导出按钮
 │       ├── header.html               # 顶栏：品牌 + 菜单 + 搜索 / 管理入口 / 主题切换
-│       └── math.html                 # MathJax 配置
+│       ├── math.html                 # MathJax 配置
+│       └── section-trail.html        # 卡片上的分区层级文字（学习 / 数学）
 ├── static/                           # 只放原样发布的东西，不参与图片处理
 │   ├── favicon.ico                   # 16/32/48 三个尺寸打包在一个 ICO 里
 │   ├── favicon-16x16.png
@@ -202,7 +206,7 @@ title: '新文章标题'
 | `mermaid` | `true` 时才加载 Mermaid 脚本，正文里画流程图必填 |
 | `hideExport` | `true` 时隐藏该篇底部的导出按钮（搜索页、时间线页已默认关闭） |
 
-文章必须放在 `content/<分区>/` 下，分区页（`_index.md`）已经建好，不要重复创建。
+文章必须放在 `content/<分区>/` 下，分区页（`_index.md`）已经建好，不要重复创建。子分区同理：`content/学习/数学/` 自带 `_index.md`，把文章丢进去它就是「学习 › 数学」，站点会自动在 `/学习/` 列表页列出它、在文章页面包屑里补上这一级。
 
 搞不清楚就直接抄 `content/工具/git-常用命令速查.md` 的头部，或者把 `content/学习/数学/数学二-第二章-一元函数微分学.md`（草稿）改成 `draft: false` 当模板。
 
@@ -358,7 +362,7 @@ node scripts/check-content.mjs --public public    # 内容体检
 
 | 能做什么 | 怎么用 | 落到哪里 |
 | :--- | :--- | :--- |
-| 新建文章 | 「+ 新建」选分区填标题 | `content/<分区>/<标题>.md`，默认 `draft: true` |
+| 新建文章 | 「+ 新建」选分区填标题；下拉里子分区会缩进成 `　› 数学` | `content/<分区>/<标题>.md`（子分区即 `content/学习/数学/`），默认 `draft: true` |
 | 改 front matter | 表单里改标题/时间/分类/标签/摘要/草稿/Mermaid/隐藏导出 | 直接改写文件头部，未知字段原样保留 |
 | 写正文 | Markdown 工具栏插入标题、加粗、链接、图片、代码块、公式、表格 | 文件正文 |
 | 贴图 | 「图片」按钮选本地文件 | 存 `assets/images/uploads/YYYY-MM/`，正文插入 `![](/images/uploads/...)`，构建时自动转 WebP |
@@ -375,6 +379,8 @@ node scripts/check-content.mjs --public public    # 内容体检
 - **不依赖 CMS**：本地后台不读 `.pages.yml`、不走 GitHub App，发布用的是本机已配好的 git 凭据；Pages CMS 只是另一条并行入口（见下一节），删掉它本地后台照常工作。
 - **不是真删除**：误点最多是文件进了 `.trash/`（已加进 `.gitignore`），不会丢。
 - **预览带草稿**：后台拉起的 `hugo server` 带 `--buildDrafts --buildFuture`，草稿也能立刻看到；正式构建仍然排除草稿。
+- **预览地址不由后台瞎拼**：`previewUrl` 优先取 `hugo list all` 里 Hugo 自己算出的 permalink（缓存 5 秒），只有还没构建过的新文件才按 urlize 规则近似拼。文件名里的空格、顿号、冒号、逗号都会被 Hugo 处理（`数学二 第一章 函数、极限与连续` → `/学习/数学/数学二-第一章-函数极限与连续/`），后台原来朴素拼接会 404 —— 这就是「有的文章点开找不到」的原因。
+- **层级看目录**：`categories` 只写顶层分区（`["学习"]`），子分区靠目录 + `_index.md` 表达，不往 `categories` 里塞「数学」，避免 `/categories/` 出现重复层级。
 
 命令行等价物（不想开浏览器时）：
 

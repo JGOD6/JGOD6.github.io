@@ -76,11 +76,83 @@ function readPage(file) {
 
 function previewUrl(relPath, data) {
   if (data.url) return String(data.url);
-  let p = relPath.replace(/^content\//, "").replace(/\.md$/, "");
-  const parts = p.split("/");
-  const base = parts.pop();
-  if (base === "_index") return "/" + (parts.length ? parts.join("/") + "/" : "");
-  return "/" + [...parts, base || String(data.slug || "")].join("/") + "/";
+
+  const rel = toPosix(relPath);
+  // 首选 Hugo 自己算出来的 permalink：文件名里的空格、顿号、逗号都会影响 URL，
+  // 自己拼十有八九对不上（例如「数学二 第一章 函数、极限与连续」→「数学二-第一章-函数极限与连续」）
+  const built = hugoPermalinks().get(rel);
+  if (built) return built;
+
+  // 兜底：还没构建过的新文章，按 Hugo urlize 的规则近似拼一个
+  const parts = rel.replace(/^content\//, "").replace(/\.md$/, "").split("/").map(urlSegment).filter(Boolean);
+  const base = parts.pop() || "";
+  if (base === "_index" || base === "index") return "/" + (parts.length ? parts.join("/") + "/" : "");
+  const slug = data.slug ? urlSegment(String(data.slug)) : base;
+  return "/" + [...parts, slug].join("/") + "/";
+}
+
+/** 简化版 CSV 行解析：hugo list all 的标题里可能有逗号 */
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else quoted = false;
+      } else cur += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** 近似 Hugo 的 urlize：去掉标点、空格转连字符，中文原样保留 */
+function urlSegment(s) {
+  return String(s)
+    .trim()
+    .replace(/[,.;:!?'"()[\]{}<>《》【】「」『』“”‘’、，。：；！？…—–]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+let permalinkCache = { at: 0, map: new Map() };
+
+/** 跑一次 hugo list all，拿到「源文件 → 真实 permalink」的映射，缓存 5 秒 */
+function hugoPermalinks() {
+  const now = Date.now();
+  if (now - permalinkCache.at < 5000) return permalinkCache.map;
+
+  const map = new Map();
+  const res = spawnSync(HUGO, ["list", "all"], { cwd: ROOT, encoding: "utf8", timeout: 20000 });
+  if (res.status === 0 && res.stdout) {
+    const lines = res.stdout.split(/\r?\n/).filter(Boolean).slice(1);
+    for (const line of lines) {
+      const cols = parseCsvLine(line);
+      const rel = cols[0];
+      const link = cols[7];
+      if (!rel || !link) continue;
+      let pathname = link;
+      try {
+        pathname = new URL(link).pathname;
+      } catch {}
+      try {
+        pathname = decodeURIComponent(pathname);
+      } catch {}
+      map.set(toPosix(rel), pathname);
+    }
+  }
+  permalinkCache = { at: now, map };
+  return map;
 }
 
 function listPosts() {
@@ -88,6 +160,7 @@ function listPosts() {
     .map((file) => {
       const page = readPage(file);
       const rel = relToRoot(file);
+      const section = toPosix(path.relative(CONTENT, path.dirname(file)));
       const words = page.body.replace(/[\s#>|*`~\-\[\]()]/g, "").length;
       return {
         path: rel,
@@ -97,6 +170,7 @@ function listPosts() {
         categories: Array.isArray(page.data.categories) ? page.data.categories : [],
         tags: Array.isArray(page.data.tags) ? page.data.tags : [],
         summary: String(page.data.summary || ""),
+        section,
         kind: page.kind,
         words,
         mtime: fs.statSync(file).mtimeMs,
@@ -139,6 +213,40 @@ function uniquePath(dir, slug) {
     i++;
   }
   return candidate;
+}
+
+/** 分区名 → 目录。优先当相对路径（学习/数学），再按 _index.md 的 title 递归找（数学） */
+function sectionDirByName(name) {
+  const rel = toPosix(String(name)).replace(/^\/+|\/+$/g, "");
+  if (!rel) return null;
+
+  const direct = path.resolve(CONTENT, rel);
+  if (direct.startsWith(CONTENT) && fs.existsSync(direct) && fs.statSync(direct).isDirectory()) return direct;
+
+  const stack = [CONTENT];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith(".")) continue;
+      const child = path.join(dir, e.name);
+      stack.push(child);
+      const idx = path.join(child, "_index.md");
+      let title = "";
+      if (fs.existsSync(idx)) {
+        try {
+          title = String(readPage(idx).data.title || "");
+        } catch {}
+      }
+      if (title === rel || e.name === rel) return child;
+    }
+  }
+  return null;
 }
 
 /* ---------- 工具 ---------- */
@@ -315,8 +423,8 @@ async function handleApi(req, res, url) {
       } else {
         const section = String(body.section || "").replace(/^\/+|\/+$/g, "");
         if (!section) throw httpError(400, "新建文章需要 section");
-        const dir = path.join(CONTENT, section);
-        if (!fs.existsSync(dir)) throw httpError(400, `分区不存在：${section}`);
+        const dir = sectionDirByName(section);
+        if (!dir) throw httpError(400, `分区不存在：${section}`);
         const title = fm.get(entries, "title", "untitled");
         abs = uniquePath(dir, slugify(title));
         created = true;

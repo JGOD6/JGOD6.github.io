@@ -5,7 +5,12 @@
 <header class="page-hero">
   <nav class="crumbs" aria-label="面包屑">
     <a href="{{ "" | absLangURL }}">首页</a>
-    {{- if ne .Kind "home" }}<span aria-hidden="true">/</span><span>{{ .Title }}</span>{{ end }}
+    {{- $trail := slice }}
+    {{- range .Ancestors.Reverse }}{{ if ne .Kind "home" }}{{ $trail = $trail | append . }}{{ end }}{{ end }}
+    {{- if ne .Kind "home" }}
+      {{- range $trail }}<span aria-hidden="true">/</span><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+      <span aria-hidden="true">/</span><span>{{ .Title }}</span>
+    {{- end }}
   </nav>
   <h1>{{ .Title }}</h1>
   <p class="page-meta">
@@ -18,6 +23,26 @@
   </p>
 </header>
 
+{{- /* 子分区入口：content/学习/数学/ 这类二级目录在这里露出 */ -}}
+{{- with .Sections }}
+<section class="subsections">
+  <h2 class="section-title"><span>子分区</span><em class="section-count">{{ len . }} 个</em></h2>
+  <div class="section-grid">
+    {{- range . }}
+    <a class="section-tile sub-tile" href="{{ .RelPermalink }}">
+      <span class="tile-num">{{ printf "%02d" (len .RegularPagesRecursive) }}</span>
+      <span class="tile-body">
+        <span class="tile-name">{{ .Title }}</span>
+        {{- $desc := or (index .Params "summary") .Params.description }}
+        <span class="tile-desc">{{ $desc | default (printf "%d 篇" (len .RegularPagesRecursive)) }}</span>
+      </span>
+      <span class="tile-arrow" aria-hidden="true">→</span>
+    </a>
+    {{- end }}
+  </div>
+</section>
+{{- end }}
+
 {{- with .Content }}
 <div class="page-intro md-content">{{ . }}</div>
 {{- end }}
@@ -27,7 +52,7 @@
   {{- range $paginator.Pages }}
   <a class="post-card" href="{{ .RelPermalink }}">
     <div class="card-top">
-      <span class="card-sec">{{ with .CurrentSection }}{{ .Title }}{{ end }}</span>
+      <span class="card-sec">{{ partial "section-trail.html" . }}</span>
       <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (site.Params.dateFormat | default "2006年1月2日") }}</time>
     </div>
     <h3 class="card-title">

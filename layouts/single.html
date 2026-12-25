@@ -7,7 +7,9 @@
   <header class="post-hero">
     <nav class="crumbs" aria-label="面包屑">
       <a href="{{ "" | absLangURL }}">首页</a>
-      {{- with .CurrentSection }}<span aria-hidden="true">/</span><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+      {{- range .Ancestors.Reverse }}
+        {{- if ne .Kind "home" }}<span aria-hidden="true">/</span><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+      {{- end }}
     </nav>
     <h1>{{ .Title }}{{ if .Draft }}<span class="draft-badge">草稿</span>{{ end }}</h1>
     {{- with .Description }}<p class="post-lead">{{ . }}</p>{{ end }}

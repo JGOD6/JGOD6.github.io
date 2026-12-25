@@ -1,0 +1,16 @@
+{{- /*
+  输出页面所属的分区层级文字，例如「学习 / 数学」。
+  用于卡片上的分区标记，让子分区（content/学习/数学/）在列表里也能看出来。
+  用法：{{ partial "section-trail.html" . }}
+*/ -}}
+{{- $names := slice -}}
+{{- range .Ancestors.Reverse -}}
+  {{- if ne .Kind "home" -}}
+    {{- $names = $names | append .Title -}}
+  {{- end -}}
+{{- end -}}
+{{- if $names -}}
+  {{- delimit $names " / " -}}
+{{- else -}}
+  {{- with .CurrentSection -}}{{ .Title }}{{- end -}}
+{{- end -}}

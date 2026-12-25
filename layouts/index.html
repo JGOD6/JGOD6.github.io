@@ -54,10 +54,9 @@
   <h2 class="section-title"><span>最近</span><a class="section-more" href="{{ (site.GetPage "/归档").RelPermalink }}">全部 →</a></h2>
   <div class="post-list">
     {{- range $latest }}
-    {{- $sec := .CurrentSection }}
     <a class="post-card" href="{{ .RelPermalink }}">
       <div class="card-top">
-        <span class="card-sec">{{ $sec.Title }}</span>
+        <span class="card-sec">{{ partial "section-trail.html" . }}</span>
         <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (site.Params.dateFormat | default "2006年1月2日") }}</time>
       </div>
       <h3 class="card-title">{{ .Title }}</h3>

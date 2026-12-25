@@ -653,6 +653,36 @@ a {
   margin-bottom: 30px;
 }
 
+/* 子分区（content/学习/数学/ 这类二级目录）在列表页的入口 */
+.subsections {
+  margin: -4px 0 34px;
+}
+
+/* 只有一个子分区时不要拉满整行 */
+.subsections .section-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 320px));
+}
+
+.subsections .section-title {
+  margin-bottom: 14px;
+}
+
+.section-count {
+  font-style: normal;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  opacity: 0.8;
+}
+
+.sub-tile {
+  padding: 16px 20px;
+}
+
+.sub-tile .tile-num {
+  font-size: 24px;
+}
+
 .post-list {
   display: grid;
   gap: 14px;

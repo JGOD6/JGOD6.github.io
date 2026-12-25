@@ -83,11 +83,14 @@ function toast(message, kind = "ok") {
 /* ---------------- 列表 ---------------- */
 
 function sectionsFromPosts(posts) {
-  const set = new Set();
-  for (const p of posts) {
-    if (p.kind === "section") set.add(p.title);
-  }
-  return [...set];
+  return posts
+    .filter((p) => p.kind === "section")
+    .map((p) => {
+      const path = String(p.section || "");
+      const trail = path ? path.split("/") : [p.title];
+      return { path: trail.join("/"), title: p.title, trail, depth: trail.length };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path, "zh"));
 }
 
 function renderGitMeta() {
@@ -145,7 +148,7 @@ function renderList() {
       row.innerHTML = `
         <div class="t">${escapeHtml(p.title)}${p.draft ? '<span class="badge draft">草稿</span>' : ""}</div>
         <div class="m">${escapeHtml(p.date ? p.date.slice(0, 10) : "无日期")} · ${p.words} 字${
-        p.categories.length ? " · " + escapeHtml(p.categories.join("/")) : ""
+        trailText(p) ? " · " + escapeHtml(trailText(p)) : ""
       }</div>`;
       row.addEventListener("click", () => openPost(p.path));
       el.postList.appendChild(row);
@@ -155,6 +158,13 @@ function renderList() {
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+/** 文章所属分区层级文字：学习 / 数学 */
+function trailText(p) {
+  const section = String(p.section || "").trim();
+  if (section) return section.split("/").join(" / ");
+  return (p.categories || []).join(" / ");
 }
 
 /* ---------------- 打开 / 保存 ---------------- */
@@ -204,7 +214,9 @@ function valueOf(entries, key) {
 }
 
 function renderCategories(selected) {
-  const all = [...new Set([...state.sections, ...selected])];
+  // 只给顶层分区做分类 chip：子分区（学习/数学）靠目录层级表达，不再重复塞进 categories
+  const topLevel = state.sections.filter((s) => s.depth === 1).map((s) => s.title);
+  const all = [...new Set([...topLevel, ...selected])];
   el.fCategories.innerHTML = "";
   for (const name of all) {
     const chip = document.createElement("button");
@@ -330,7 +342,12 @@ function setMode(mode) {
 /* ---------------- 新建 / 删除 ---------------- */
 
 function openNewDialog() {
-  el.newSection.innerHTML = state.sections.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  el.newSection.innerHTML = state.sections
+    .map((s) => {
+      const indent = s.depth > 1 ? "　".repeat(s.depth - 1) + "› " : "";
+      return `<option value="${escapeHtml(s.path)}">${escapeHtml(indent + s.title)}</option>`;
+    })
+    .join("");
   el.newTitle.value = "";
   el.newDialog.showModal();
   el.newTitle.focus();
@@ -357,7 +374,7 @@ async function createPost() {
     { key: "title", value: title, type: "string" },
     { key: "date", value: dateValue, type: "string" },
     { key: "draft", value: true, type: "bool" },
-    { key: "categories", value: [section], type: "array" },
+    { key: "categories", value: [section.split("/")[0]], type: "array" },
     { key: "tags", value: [], type: "array" },
   ];
 
